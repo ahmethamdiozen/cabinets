@@ -52,11 +52,27 @@ export function NumberInput({ label, value, onChange, suffix = 'mm', min = 0 }: 
 
 export function TextInput({ label, value, onChange, placeholder }: { label: string; value: string; onChange(v: string): void; placeholder?: string }) {
   const id = useId()
+  // Yazarken metni yerelde tut: kayıt gidip gelirken imleç zıplamasın, harf kaybolmasın.
+  const [text, setText] = useState(value)
+  const [focused, setFocused] = useState(false)
+  useEffect(() => {
+    if (!focused) setText(value)
+  }, [value, focused])
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
       <div className="field-input">
-        <input id={id} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+        <input
+          id={id}
+          value={text}
+          placeholder={placeholder}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onChange={(e) => {
+            setText(e.target.value)
+            onChange(e.target.value)
+          }}
+        />
       </div>
     </div>
   )

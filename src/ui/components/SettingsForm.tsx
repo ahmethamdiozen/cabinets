@@ -17,10 +17,11 @@ const FIELDS: { key: NumKey; label: string }[] = [
   { key: 'sheetTrim', label: 'Plaka kenar tıraşı' },
 ]
 
-export function SettingsForm({ value, onChange }: { value: Settings; onChange(s: Settings): void }) {
-  const set = <K extends keyof Settings>(k: K, v: Settings[K]) => onChange({ ...value, [k]: v })
+/** onChange bir güncelleme fonksiyonu alır; böylece art arda değişiklikler en güncel ayarların üzerine uygulanır. */
+export function SettingsForm({ value, onChange }: { value: Settings; onChange(update: (s: Settings) => Settings): void }) {
+  const set = <K extends keyof Settings>(k: K, v: Settings[K]) => onChange((s) => ({ ...s, [k]: v }))
   const setMat = (id: string, patch: Partial<Material>) =>
-    set('materials', value.materials.map((m) => (m.id === id ? { ...m, ...patch } : m)))
+    onChange((s) => ({ ...s, materials: s.materials.map((m) => (m.id === id ? { ...m, ...patch } : m)) }))
   const used = new Set([value.carcassMaterialId, value.doorMaterialId, value.backMaterialId])
   const matOptions = value.materials.map((m) => ({ value: m.id, label: m.name }))
 
@@ -48,7 +49,7 @@ export function SettingsForm({ value, onChange }: { value: Settings; onChange(s:
                 className="btn small danger"
                 disabled={used.has(m.id)}
                 title={used.has(m.id) ? 'Kullanımdaki malzeme silinemez' : undefined}
-                onClick={() => set('materials', value.materials.filter((x) => x.id !== m.id))}
+                onClick={() => onChange((s) => ({ ...s, materials: s.materials.filter((x) => x.id !== m.id) }))}
               >
                 Sil
               </button>
@@ -60,10 +61,10 @@ export function SettingsForm({ value, onChange }: { value: Settings; onChange(s:
             type="button"
             className="btn"
             onClick={() =>
-              set('materials', [
-                ...value.materials,
-                { id: crypto.randomUUID(), name: 'Yeni malzeme', thickness: 18, sheetLength: 2800, sheetWidth: 2100, grained: false },
-              ])
+              onChange((s) => ({
+                ...s,
+                materials: [...s.materials, { id: crypto.randomUUID(), name: 'Yeni malzeme', thickness: 18, sheetLength: 2800, sheetWidth: 2100, grained: false }],
+              }))
             }
           >
             Malzeme ekle

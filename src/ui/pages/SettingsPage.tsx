@@ -13,8 +13,8 @@ export function SettingsPage() {
   }, [])
 
   if (!settings) return null
-  const update = (s: Settings) => {
-    setSettings(s)
+  const update = (fn: (s: Settings) => Settings) => {
+    setSettings((cur) => (cur ? fn(cur) : cur))
     setSaved(false)
   }
 
@@ -34,7 +34,7 @@ export function SettingsPage() {
         >
           Ayarları kaydet
         </button>
-        <button type="button" className="btn" onClick={() => update(structuredClone(DEFAULT_SETTINGS))}>
+        <button type="button" className="btn" onClick={() => update(() => structuredClone(DEFAULT_SETTINGS))}>
           Fabrika ayarlarına dön
         </button>
         {saved && <span className="muted">Kaydedildi</span>}

@@ -50,7 +50,7 @@ export function ProjectPage() {
           element={
             <>
               <p className="note">Bu ayarlar yalnızca bu projeyi etkiler.</p>
-              <SettingsForm value={project.settings} onChange={(settings) => update((p) => ({ ...p, settings }))} />
+              <SettingsForm value={project.settings} onChange={(fn) => update((p) => ({ ...p, settings: fn(p.settings) }))} />
             </>
           }
         />
@@ -64,8 +64,13 @@ function download(p: Project) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = `${p.name.replace(/[\\/:*?"<>|]/g, '_') || 'proje'}.json`
+  // iOS Safari: bağlantı sayfada olmalı ve adres hemen iptal edilmemeli, yoksa indirme başlamaz.
+  document.body.appendChild(a)
   a.click()
-  URL.revokeObjectURL(a.href)
+  setTimeout(() => {
+    URL.revokeObjectURL(a.href)
+    a.remove()
+  }, 1000)
 }
 
 function ModulesTab({ project }: { project: Project }) {
