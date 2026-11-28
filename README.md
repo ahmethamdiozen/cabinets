@@ -1,0 +1,31 @@
+# Dolap Hesap
+
+Marangozlar için dolap hesap aracı. Dolabın dış ölçülerini ve birkaç seçimi girersiniz; program şunları çıkarır:
+
+- gövde ve kapak parça listesi (aynı ölçüdeki parçalar birleştirilmiş),
+- malzeme başına kaç plaka gideceği,
+- daire testereyle kesilebilecek kesim planı: her kesim uçtan uca düz, boyuna ve enine sonuçlar yan yana, adım adım kesim talimatı.
+
+Her şey telefonda veya bilgisayarda, tarayıcının içinde çalışır. İnternet gerekmez, projeler o cihazda saklanır. Başka cihaza taşımak için proje sayfasında **Dosyaya kaydet**, diğer cihazda **Dosyadan aç**.
+
+## Telefona uygulama gibi eklemek
+
+- **Android (Chrome):** sayfayı açın → sağ üstteki menü → *Ana ekrana ekle*.
+- **iPhone (Safari):** sayfayı açın → paylaş düğmesi → *Ana Ekrana Ekle*.
+
+Bir kez açıldıktan sonra internetsiz de çalışır.
+
+## Geliştirme
+
+```bash
+npm install
+npm run dev      # geliştirme sunucusu
+npm test         # testler
+npm run build    # yayın paketi (dist/)
+```
+
+## GitHub Pages'ta yayınlama
+
+1. Projeyi GitHub'a gönderin (`main` dalı).
+2. Depo ayarlarında **Settings → Pages → Source: GitHub Actions** seçin.
+3. `main`'e her gönderimde `.github/workflows/deploy.yml` testleri çalıştırır, uygulamayı derler ve yayınlar. Adres: `https://<kullanıcı>.github.io/<depo-adı>/`.
