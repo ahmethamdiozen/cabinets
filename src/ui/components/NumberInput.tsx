@@ -1,0 +1,93 @@
+import { useEffect, useState } from 'react'
+import { formatMm, parseMm } from '../../domain/number'
+
+interface Props {
+  label: string
+  value: number
+  onChange(v: number): void
+  suffix?: string
+  min?: number
+}
+
+/**
+ * Sayı girişi: "3,2" gibi virgüllü yazımı kabul eder. Yazarken metni olduğu gibi tutar,
+ * yalnızca geçerli bir sayı okununca onChange çağırır; odaktan çıkınca son geçerli değere döner.
+ */
+export function NumberInput({ label, value, onChange, suffix = 'mm', min = 0 }: Props) {
+  const [text, setText] = useState(formatMm(value))
+  const [focused, setFocused] = useState(false)
+
+  useEffect(() => {
+    if (!focused) setText(formatMm(value))
+  }, [value, focused])
+
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <div className="field-input num">
+        <input
+          inputMode="decimal"
+          value={text}
+          onFocus={(e) => {
+            setFocused(true)
+            e.currentTarget.select()
+          }}
+          onBlur={() => {
+            setFocused(false)
+            setText(formatMm(value))
+          }}
+          onChange={(e) => {
+            setText(e.target.value)
+            const n = parseMm(e.target.value)
+            if (n !== null && n >= min) onChange(n)
+          }}
+        />
+        {suffix && <span className="suffix">{suffix}</span>}
+      </div>
+    </label>
+  )
+}
+
+export function TextInput({ label, value, onChange, placeholder }: { label: string; value: string; onChange(v: string): void; placeholder?: string }) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <div className="field-input">
+        <input value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+      </div>
+    </label>
+  )
+}
+
+export function Select<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange(v: T): void }) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <div className="field-input">
+        <select value={value} onChange={(e) => onChange(e.target.value as T)}>
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    </label>
+  )
+}
+
+export function Dim({ a, b, c }: { a: number; b: number; c?: number }) {
+  return (
+    <span className="dim">
+      {formatMm(a)}
+      <small>×</small>
+      {formatMm(b)}
+      {c !== undefined && (
+        <>
+          <small>×</small>
+          {formatMm(c)}
+        </>
+      )}
+    </span>
+  )
+}

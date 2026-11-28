@@ -1,0 +1,93 @@
+import type { Material, Settings } from '../../domain/types'
+import { NumberInput, Select, TextInput } from './NumberInput'
+
+type NumKey = { [K in keyof Settings]: Settings[K] extends number ? K : never }[keyof Settings]
+
+const FIELDS: { key: NumKey; label: string }[] = [
+  { key: 'doorGap', label: 'Kapak boşluğu (toplam)' },
+  { key: 'doorMidGap', label: 'İki kapak arası' },
+  { key: 'doubleDoorThreshold', label: 'Bu enden genişse 2 kapak' },
+  { key: 'backInset', label: 'Arkalık geri payı (her kenar)' },
+  { key: 'shelfFrontSetback', label: 'Raf önden geri' },
+  { key: 'shelfSideClearance', label: 'Raf yan boşluğu (toplam)' },
+  { key: 'railWidth', label: 'Kuşak eni' },
+  { key: 'slidingOverlap', label: 'Sürgülü kapak bindirmesi' },
+  { key: 'slidingHeightDeduction', label: 'Sürgülü kapak boy düşümü' },
+  { key: 'kerf', label: 'Testere kalınlığı' },
+  { key: 'sheetTrim', label: 'Plaka kenar tıraşı' },
+]
+
+export function SettingsForm({ value, onChange }: { value: Settings; onChange(s: Settings): void }) {
+  const set = <K extends keyof Settings>(k: K, v: Settings[K]) => onChange({ ...value, [k]: v })
+  const setMat = (id: string, patch: Partial<Material>) =>
+    set('materials', value.materials.map((m) => (m.id === id ? { ...m, ...patch } : m)))
+  const used = new Set([value.carcassMaterialId, value.doorMaterialId, value.backMaterialId])
+  const matOptions = value.materials.map((m) => ({ value: m.id, label: m.name }))
+
+  return (
+    <div>
+      <section className="section">
+        <h2>Malzemeler</h2>
+        <ul className="list">
+          {value.materials.map((m) => (
+            <li key={m.id} className="row">
+              <div className="grid wide grow">
+                <TextInput label="Ad" value={m.name} onChange={(name) => setMat(m.id, { name })} />
+              </div>
+              <div className="grid grow">
+                <NumberInput label="Kalınlık" value={m.thickness} min={1} onChange={(thickness) => setMat(m.id, { thickness })} />
+                <NumberInput label="Plaka boyu" value={m.sheetLength} min={1} onChange={(sheetLength) => setMat(m.id, { sheetLength })} />
+                <NumberInput label="Plaka eni" value={m.sheetWidth} min={1} onChange={(sheetWidth) => setMat(m.id, { sheetWidth })} />
+              </div>
+              <label className="check">
+                <input type="checkbox" checked={m.grained} onChange={(e) => setMat(m.id, { grained: e.target.checked })} />
+                Damarlı (parçalar döndürülmez)
+              </label>
+              <button
+                type="button"
+                className="btn small danger"
+                disabled={used.has(m.id)}
+                title={used.has(m.id) ? 'Kullanımdaki malzeme silinemez' : undefined}
+                onClick={() => set('materials', value.materials.filter((x) => x.id !== m.id))}
+              >
+                Sil
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="actions" style={{ marginTop: 10 }}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              set('materials', [
+                ...value.materials,
+                { id: crypto.randomUUID(), name: 'Yeni malzeme', thickness: 18, sheetLength: 2800, sheetWidth: 2100, grained: false },
+              ])
+            }
+          >
+            Malzeme ekle
+          </button>
+        </div>
+      </section>
+
+      <section className="section">
+        <h2>Hangi parça hangi malzemeden</h2>
+        <div className="grid wide">
+          <Select label="Gövde" value={value.carcassMaterialId} options={matOptions} onChange={(v) => set('carcassMaterialId', v)} />
+          <Select label="Kapak" value={value.doorMaterialId} options={matOptions} onChange={(v) => set('doorMaterialId', v)} />
+          <Select label="Arkalık" value={value.backMaterialId} options={matOptions} onChange={(v) => set('backMaterialId', v)} />
+        </div>
+      </section>
+
+      <section className="section">
+        <h2>Paylar ve ölçüler</h2>
+        <div className="grid wide">
+          {FIELDS.map((f) => (
+            <NumberInput key={f.key} label={f.label} value={value[f.key]} onChange={(v) => set(f.key, v)} />
+          ))}
+        </div>
+      </section>
+    </div>
+  )
+}
