@@ -376,7 +376,7 @@ tr:last-child td {
   margin-bottom: 28px;
 }
 .alert {
-  border-left: 4px solid var(--cut);
+  border: 1px solid #ecc3bf;
   background: #fbeceb;
   color: #6d1c16;
   padding: 10px 14px;
@@ -388,7 +388,7 @@ tr:last-child td {
   padding-left: 18px;
 }
 .note {
-  border-left: 4px solid var(--tape);
+  border: 1px solid #efdf9f;
   background: #fdf6dc;
   padding: 10px 14px;
   border-radius: var(--radius-s);
