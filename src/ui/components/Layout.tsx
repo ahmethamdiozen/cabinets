@@ -10,6 +10,9 @@ export function Layout({ children }: { children: ReactNode }) {
           Dolap Hesap
         </Link>
         <span className="spacer" />
+        <Link to="/kesim-listesi" className="navlink">
+          Kesim listesi
+        </Link>
         <Link to="/ayarlar" className="navlink">
           Ayarlar
         </Link>

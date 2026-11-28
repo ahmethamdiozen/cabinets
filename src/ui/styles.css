@@ -514,3 +514,30 @@ tr:last-child td {
     animation: none !important;
   }
 }
+
+/* Satır içi sıkı düzen: numara + ad, altında üç sayı alanı */
+.row-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  width: 100%;
+}
+.row-head .dim {
+  margin-bottom: 10px;
+}
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+@media (min-width: 700px) {
+  .grid-3 {
+    width: auto;
+    flex: 1;
+  }
+  .row-head {
+    width: auto;
+    flex: 1;
+  }
+}
