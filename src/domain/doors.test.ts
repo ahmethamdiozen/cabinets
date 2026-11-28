@@ -45,3 +45,8 @@ describe('kapak ölçüleri (boy × en × adet)', () => {
     expect(p.materialId).toBe('kapak')
   })
 })
+
+test('kuşaklı alt dolapta sürgülü kapak boyu kuşağı hesaba katar', () => {
+  const m = { ...createModule('kitchenBase'), width: 1200, door: { kind: 'sliding' as const, count: 2 } }
+  expect(doorParts(m, s)[0].length).toBe(644)
+})

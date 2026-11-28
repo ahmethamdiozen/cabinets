@@ -80,3 +80,8 @@ test('createModule ön ayarları ve isim', () => {
   expect(w.door).toEqual({ kind: 'sliding', count: 2 })
   expect(createModule('custom').door.kind).toBe('none')
 })
+
+test('kuşaklı alt dolapta orta dikme kuşak altında biter (1000×820×560, 1 dikme)', () => {
+  const parts = carcassParts(mod('kitchenBase', { width: 1000, dividers: 1 }), s)
+  expect(dims(find(parts, 'Orta dikme'))).toEqual([684, 560, 1])
+})

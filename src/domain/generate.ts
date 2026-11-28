@@ -7,9 +7,9 @@ const isCount = (n: number, min: number) => Number.isInteger(n) && n >= min
 export function validateModule(m: CabinetModule, s: Settings): string[] {
   const errors: string[] = []
   if (!(m.width > 0 && m.height > 0 && m.depth > 0)) errors.push('En, boy ve derinlik sıfırdan büyük olmalı')
-  const { T, Hc, nH } = carcassGeometry(m, s)
+  const { T, Hc, nH, Hi } = carcassGeometry(m, s)
   if (m.width > 0 && m.width <= 2 * T) errors.push('En, iki yan kalınlığından büyük olmalı')
-  if (m.height > 0 && !(Hc > nH * T)) errors.push('Boy, ayak ve taban/tavan kalınlığından büyük olmalı')
+  if (m.height > 0 && !(Hc > nH * T && Hi > 0)) errors.push('Boy, ayak ve taban/tavan kalınlığından büyük olmalı')
   if (!isCount(m.shelves, 0) || !isCount(m.dividers, 0) || !isCount(m.quantity, 1) || (m.door.count !== undefined && !isCount(m.door.count, 1)) || !(m.plinthHeight >= 0))
     errors.push('Raf, dikme ve adet sıfır veya pozitif tam sayı olmalı (adet en az 1)')
   if (errors.length > 0) return errors

@@ -7,7 +7,9 @@ export function carcassGeometry(m: CabinetModule, s: Settings) {
   const T = getMaterial(s, s.carcassMaterialId).thickness
   const Hc = m.height - m.plinthHeight
   const nH = (m.hasTop ? 1 : 0) + (m.hasBottom ? 1 : 0)
-  return { T, Hc, nH, Hi: Hc - nH * T, Wi: m.width - 2 * T }
+  // İç yükseklik: üstte tavan ya da kuşak T kadar yer kaplar.
+  const Hi = Hc - (m.hasBottom ? T : 0) - (m.hasTop || m.topRails ? T : 0)
+  return { T, Hc, nH, Hi, Wi: m.width - 2 * T }
 }
 
 /** Kapaklar hariç gövde parçaları; qty tek modül içindir. */
