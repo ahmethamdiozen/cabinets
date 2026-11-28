@@ -80,16 +80,17 @@ const FROM: Record<string, string> = { sol: 'soldan', sağ: 'sağdan', alt: 'alt
 
 /** Kertiğin parçadaki yerini Türkçe tarif eder; ölçüler (boy yönü × en yönü). */
 export function notchText(piece: Rect2, notch: Rect2, uAxis: Axis, vAxis: Axis): string {
-  const du = formatMm(notch.u1 - notch.u0)
-  const dv = formatMm(notch.v1 - notch.v0)
+  const f = (x: number) => formatMm(Math.round(x * 1e6) / 1e6)
+  const du = f(notch.u1 - notch.u0)
+  const dv = f(notch.v1 - notch.v0)
   const edge = (lo: number, hi: number, plo: number, phi: number, axis: Axis): string | null =>
     hi >= phi - EPS ? EDGES[axis][1] : lo <= plo + EPS ? EDGES[axis][0] : null
   const eu = edge(notch.u0, notch.u1, piece.u0, piece.u1, uAxis)
   const ev = edge(notch.v0, notch.v1, piece.v0, piece.v1, vAxis)
-  const fromU = `${FROM[EDGES[uAxis][0]]} ${formatMm(notch.u0 - piece.u0)} mm`
-  const fromV = `${FROM[EDGES[vAxis][0]]} ${formatMm(notch.v0 - piece.v0)} mm`
+  const fromU = `${FROM[EDGES[uAxis][0]]} ${f(notch.u0 - piece.u0)} mm`
+  const fromV = `${FROM[EDGES[vAxis][0]]} ${f(notch.v0 - piece.v0)} mm`
   if (eu && ev) return `${eu} ${ev} köşeden ${du} × ${dv} kertik`
   if (ev) return `${ev} kenardan, ${fromU} içeride, ${du} × ${dv} kertik`
   if (eu) return `${eu} kenardan, ${fromV} içeride, ${du} × ${dv} kertik`
-  return `${fromU}, ${fromV} içeride ${du} × ${dv} delik`
+  return `${fromU}, ${fromV} içeride, ${du} × ${dv} delik`
 }

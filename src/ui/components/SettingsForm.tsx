@@ -18,11 +18,11 @@ const FIELDS: { key: NumKey; label: string }[] = [
 ]
 
 /** onChange bir güncelleme fonksiyonu alır; böylece art arda değişiklikler en güncel ayarların üzerine uygulanır. */
-export function SettingsForm({ value, onChange }: { value: Settings; onChange(update: (s: Settings) => Settings): void }) {
+export function SettingsForm({ value, onChange, usedIds = [] }: { value: Settings; onChange(update: (s: Settings) => Settings): void; usedIds?: string[] }) {
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => onChange((s) => ({ ...s, [k]: v }))
   const setMat = (id: string, patch: Partial<Material>) =>
     onChange((s) => ({ ...s, materials: s.materials.map((m) => (m.id === id ? { ...m, ...patch } : m)) }))
-  const used = new Set([value.carcassMaterialId, value.doorMaterialId, value.backMaterialId])
+  const used = new Set([value.carcassMaterialId, value.doorMaterialId, value.backMaterialId, ...usedIds])
   const matOptions = value.materials.map((m) => ({ value: m.id, label: m.name }))
 
   return (

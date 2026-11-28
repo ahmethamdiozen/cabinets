@@ -1,4 +1,5 @@
 import { EPS, intersectBox, type Box3 } from '../geometry/box3'
+import { formatMm } from '../number'
 import { getMaterial } from '../settings'
 import type { CabinetModule, Notch, Settings } from '../types'
 import { carcassGeometry } from './box'
@@ -60,12 +61,17 @@ export function notchBoxes(m: CabinetModule, s: Settings, n: Notch): { N: Box3; 
 export function validateNotches(m: CabinetModule, s: Settings): string[] {
   const list = m.notches ?? []
   if (list.length === 0) return []
-  const { Hc } = carcassGeometry(m, s)
+  const { T, Hc } = carcassGeometry(m, s)
+  const tb = getMaterial(s, s.backMaterialId).thickness
+  // Kenarla kertik arasında kapama sığmayacak kadar dar (0 < boşluk < T) bir aralık kalmamalı.
+  const tooNear = (gap: number) => gap > EPS && gap < T - EPS
   const errors = new Set<string>()
   for (const n of list) {
-    if (!(n.width > 0 && n.height > 0 && n.depth > 0 && n.depth < m.depth))
+    if (!(n.width > 0 && n.height > 0 && n.depth > 0 && n.depth + tb < m.depth))
       errors.add('Kertik ölçüleri sıfırdan büyük, derinlik dolap derinliğinden küçük olmalı')
     else if (n.x < -EPS || n.y < -EPS || n.x + n.width > m.width + EPS || n.y + n.height > Hc + EPS) errors.add('Kertik dolabın dışına taşıyor')
+    else if (tooNear(n.x) || tooNear(m.width - n.x - n.width) || tooNear(n.y) || tooNear(Hc - n.y - n.height))
+      errors.add(`Kertik kenara çok yakın: kenara yaslayın ya da en az ${formatMm(T)} mm boşluk bırakın`)
   }
   if (errors.size === 0) {
     const boxes = list.map((n) => notchBoxes(m, s, n).E)

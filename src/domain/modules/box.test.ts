@@ -85,3 +85,12 @@ test('kuşaklı alt dolapta orta dikme kuşak altında biter (1000×820×560, 1 
   const parts = carcassParts(mod('kitchenBase', { width: 1000, dividers: 1 }), s)
   expect(dims(find(parts, 'Orta dikme'))).toEqual([684, 560, 1])
 })
+
+test('ondalıklı ölçülerde raflar bölmelere göre ayrışmaz ve Aşama 1 ölçüsünü verir', () => {
+  const st: Settings = { ...s, shelfSideClearance: 0.3 }
+  expect(dims(find(carcassParts(mod('wardrobe', { width: 301, dividers: 3 }), st), 'Raf'))).toEqual([52.5, 560, 12])
+  for (let W = 300; W <= 700; W++) {
+    const parts = carcassParts(mod('wardrobe', { width: W, dividers: 3 }), st).filter((p) => p.name.startsWith('Raf'))
+    expect(parts.map((p) => p.name), `W=${W}`).toEqual(['Raf'])
+  }
+})

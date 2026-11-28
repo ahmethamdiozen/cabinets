@@ -83,10 +83,15 @@ export function buildModuleGeometry(m: CabinetModule, s: Settings): ModuleGeomet
   const { body, back } = carcassSolids(m, s)
   const notches = (m.notches ?? []).map((n) => notchBoxes(m, s, n))
   const many = notches.length > 1
-  const cutSolid = (solid: SolidPart, cuts: Rect2[]): GeoPart => ({
-    solid,
-    pieces: cuts.reduce((ps, c) => applyCut(ps, c), [{ rect: rectOf(solid.box, solid.uAxis, solid.vAxis), notches: [] }] as PanelPiece[]),
-  })
+  const cutSolid = (solid: SolidPart, cuts: Rect2[]): GeoPart => {
+    const pieces = cuts.reduce((ps, c) => applyCut(ps, c), [{ rect: rectOf(solid.box, solid.uAxis, solid.vAxis), notches: [] }] as PanelPiece[])
+    // Bölünen parçalar bütün kesimlerden sonra soldan/alttan sağa/yukarı tek sırayla numaralanır.
+    if (pieces.some((p) => p.split !== undefined)) {
+      pieces.sort((a, b) => a.rect.v0 - b.rect.v0 || a.rect.u0 - b.rect.u0)
+      pieces.forEach((p, i) => (p.split = i + 1))
+    }
+    return { solid, pieces }
+  }
   const parts: GeoPart[] = body.map((solid) =>
     cutSolid(
       solid,
@@ -107,6 +112,9 @@ export function buildModuleGeometry(m: CabinetModule, s: Settings): ModuleGeomet
   return { parts, voids: notches.map((n) => n.N) }
 }
 
+/** Koordinat farkındaki kayan nokta gürültüsünü (≈1e-13) temizleyip 0,1 mm'ye yuvarlar. */
+const mm = (x: number) => round1(Math.round(x * 1e6) / 1e6)
+
 interface Candidate {
   name: string
   qualifier?: string
@@ -125,14 +133,14 @@ export function partsFromGeometry(m: CabinetModule, geo: ModuleGeometry, s: Sett
     for (const piece of gp.pieces) {
       const r = piece.rect
       const notches: PartNotch[] = piece.notches.map((n) => ({
-        u0: round1(n.u0 - r.u0),
-        u1: round1(n.u1 - r.u0),
-        v0: round1(n.v0 - r.v0),
-        v1: round1(n.v1 - r.v0),
+        u0: mm(n.u0 - r.u0),
+        u1: mm(n.u1 - r.u0),
+        v0: mm(n.v0 - r.v0),
+        v1: mm(n.v1 - r.v0),
         text: notchText(r, n, solid.uAxis, solid.vAxis),
       }))
-      const length = round1(r.u1 - r.u0)
-      const width = round1(r.v1 - r.v0)
+      const length = mm(r.u1 - r.u0)
+      const width = mm(r.v1 - r.v0)
       const qualifier = [solid.qualifier, piece.split ? String(piece.split) : undefined].filter(Boolean).join(' ') || undefined
       const sig = notches.map((n) => `${n.u0},${n.u1},${n.v0},${n.v1}`).join(';')
       const key = `${solid.name}|${solid.materialId}|${length}|${width}|${sig}`

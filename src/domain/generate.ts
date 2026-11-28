@@ -18,6 +18,8 @@ export function validateModule(m: CabinetModule, s: Settings): string[] {
   errors.push(...validateNotches(m, s))
   if ((m.extraParts ?? []).some((e) => !(e.length > 0 && e.width > 0 && isCount(e.qty, 1))))
     errors.push('Ek parça ölçüleri ve adedi sıfırdan büyük olmalı')
+  if ((m.extraParts ?? []).some((e) => !s.materials.some((x) => x.id === e.materialId)))
+    errors.push('Ek parçanın malzemesi bulunamadı; malzemeyi yeniden seçin')
   if (errors.length > 0) return errors
   // Temel ölçüler geçerliyse her parçanın gerçekten pozitif çıktığını kontrol et.
   for (const p of [...carcassParts(m, s), ...doorParts(m, s)]) {

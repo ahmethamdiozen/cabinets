@@ -9,7 +9,7 @@ const wall = (over: Partial<CabinetModule> = {}): CabinetModule => ({ ...createM
 const notch = (x: number, width: number, y: number, height: number, depth: number) => ({ id: 'n', x, width, y, height, depth })
 
 test('etiketler', () => {
-  expect(VIEW_LABELS).toEqual({ front: 'Önden', side: 'Yandan (soldan)', top: 'Üstten', bottom: 'Alttan' })
+  expect(VIEW_LABELS).toEqual({ front: 'Önden', side: 'Yandan (sağdan)', top: 'Üstten', bottom: 'Alttan' })
 })
 
 test('önden: yanlar doğru yerde, en uzak arkalık önce', () => {
@@ -23,10 +23,24 @@ test('önden: yanlar doğru yerde, en uzak arkalık önce', () => {
   expect(rects[0].label.startsWith('Arkalık')).toBe(true)
 })
 
-test('yandan: kiriş boşluğu üst arkada', () => {
+test('yandan (sağdan): ön sağda, kiriş boşluğu üst arkada yani solda; sağ yan en önde', () => {
   const m = wall({ notches: [notch(0, 600, 550, 150, 100)] })
-  const voids = projectView(buildModuleGeometry(m, s), m, s, 'side').filter((r) => r.kind === 'void')
-  expect(voids.map(({ x, y, w, h }) => ({ x, y, w, h }))).toEqual([{ x: 220, y: 0, w: 100, h: 150 }])
+  const rects = projectView(buildModuleGeometry(m, s), m, s, 'side')
+  const voids = rects.filter((r) => r.kind === 'void')
+  // X = (D + tb) − z1: arka (z=320) 8'de, ön (z=0) 328'de
+  expect(voids.map(({ x, y, w, h }) => ({ x, y, w, h }))).toEqual([{ x: 8, y: 0, w: 100, h: 150 }])
+})
+
+test('yandan (sağdan): kertiksiz dolapta en önde sağ yan çizilir', () => {
+  const m = wall()
+  const parts = projectView(buildModuleGeometry(m, s), m, s, 'side')
+  expect(parts[parts.length - 1].label.startsWith('Yan, sağ')).toBe(true)
+})
+
+test('alttan: gerçek görünüş, sağ arka kolon solda görünür', () => {
+  const m = wall({ notches: [notch(500, 100, 0, 700, 100)] })
+  const [v] = projectView(buildModuleGeometry(m, s), m, s, 'bottom').filter((r) => r.kind === 'void')
+  expect([v.x, v.w]).toEqual([0, 100])
 })
 
 test('üstten: kolon boşluğu sağda, arka yukarıda', () => {

@@ -87,3 +87,29 @@ test('hızlı başlangıç: sağ arka kolon', () => {
   expect([n.x, n.width, n.y, n.height, n.depth]).toEqual([500, 100, 0, 700, 100])
   expect(NOTCH_PRESETS.map((p) => p.label)).toEqual(['Sağ arka köşede kolon', 'Sol arka köşede kolon', 'Üstte kiriş', 'Altta boru'])
 })
+
+test('iki kolonla üç parçaya bölünen arkalık soldan sağa numaralanır', () => {
+  const parts = carcassParts(wall({ width: 1200, notches: [notch(300, 100, 0, 700, 100), notch(700, 100, 0, 700, 100)] }), s)
+  const backs = parts.filter((p) => p.name.startsWith('Arkalık'))
+  expect(backs.map((p) => [p.name, p.length, p.width])).toEqual([
+    ['Arkalık (1)', 696, 298],
+    ['Arkalık (2)', 696, 300],
+    ['Arkalık (3)', 696, 398],
+  ])
+})
+
+describe('kenara çok yakın veya çok derin kertik', () => {
+  const near = 'Kertik kenara çok yakın: kenara yaslayın ya da en az 18 mm boşluk bırakın'
+  test('soldan 10 mm', () => {
+    expect(validateModule(wall({ notches: [notch(10, 100, 0, 700, 100)] }), s)).toContain(near)
+  })
+  test('üstten 5 mm boşluk bırakan kiriş', () => {
+    expect(validateModule(wall({ notches: [notch(0, 600, 545, 150, 100)] }), s)).toContain(near)
+  })
+  test('tam 18 mm boşluk geçerli', () => {
+    expect(validateModule(wall({ notches: [notch(18, 100, 0, 700, 100)] }), s)).toEqual([])
+  })
+  test('kertik arkalığı dolabın önüne taşacak kadar derin', () => {
+    expect(validateModule(wall({ notches: [notch(500, 100, 0, 700, 315)] }), s)).toContain('Kertik ölçüleri sıfırdan büyük, derinlik dolap derinliğinden küçük olmalı')
+  })
+})

@@ -62,3 +62,9 @@ describe('ek parçalar', () => {
     expect(validateModule(base({ extraParts: [extra({ qty: 1.5 })] }), s)).toContain('Ek parça ölçüleri ve adedi sıfırdan büyük olmalı')
   })
 })
+
+test('ek parçanın malzemesi silinmişse çökmez, hata verir', () => {
+  const m = base({ extraParts: [{ id: 'e', name: 'X', length: 100, width: 100, qty: 1, materialId: 'silinmis', note: '' }] })
+  expect(() => generateModuleParts(m, s)).not.toThrow()
+  expect(generateModuleParts(m, s).errors).toContain('Ek parçanın malzemesi bulunamadı; malzemeyi yeniden seçin')
+})

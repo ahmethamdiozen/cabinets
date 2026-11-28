@@ -9,7 +9,7 @@ export type ViewName = 'front' | 'side' | 'top' | 'bottom'
 
 export const VIEW_LABELS: Record<ViewName, string> = {
   front: 'Önden',
-  side: 'Yandan (soldan)',
+  side: 'Yandan (sağdan)',
   top: 'Üstten',
   bottom: 'Alttan',
 }
@@ -34,11 +34,13 @@ export function projectView(geo: ModuleGeometry, m: CabinetModule, s: Settings, 
       case 'front':
         return [{ x: b.x0, y: Hc - b.y1, w: b.x1 - b.x0, h: b.y1 - b.y0 }, b.z0]
       case 'side':
-        return [{ x: b.z0, y: Hc - b.y1, w: b.z1 - b.z0, h: b.y1 - b.y0 }, b.x0]
+        // Sağdan bakış: ön sağda, arka solda; en yakın parça sağ yan.
+        return [{ x: depthTotal - b.z1, y: Hc - b.y1, w: b.z1 - b.z0, h: b.y1 - b.y0 }, -b.x1]
       case 'top':
         return [{ x: b.x0, y: depthTotal - b.z1, w: b.x1 - b.x0, h: b.z1 - b.z0 }, -b.y1]
       case 'bottom':
-        return [{ x: b.x0, y: depthTotal - b.z1, w: b.x1 - b.x0, h: b.z1 - b.z0 }, b.y0]
+        // Alttan gerçek görünüş: arka yukarıda, sol-sağ üstten görünüşe göre aynalı.
+        return [{ x: m.width - b.x1, y: depthTotal - b.z1, w: b.x1 - b.x0, h: b.z1 - b.z0 }, b.y0]
     }
   }
   const parts: [ViewRect, number][] = []
