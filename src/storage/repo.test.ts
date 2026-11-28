@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, describe, expect, test } from 'vitest'
 import { DEFAULT_SETTINGS } from '../domain/settings'
 import { db } from './db'
 import { createProject, deleteProject, getDefaultSettings, getProject, listProjects, saveDefaultSettings, saveProject } from './repo'
@@ -45,4 +45,31 @@ test('updateProject ardışık güncellemeleri kaybetmez', async () => {
     updateProject(p.id, (x) => ({ ...x, notes: x.notes + 'b' })),
   ])
   expect((await getProject(p.id))!.notes).toHaveLength(2)
+})
+
+describe('kesim listeleri', () => {
+  beforeEach(async () => {
+    await db.cutLists.clear()
+  })
+  test('oluştur, güncelle, listele, sil', async () => {
+    const { createCutList, updateCutList, listCutLists, deleteCutList, getCutList } = await import('./repo')
+    const l = await createCutList('Raf işi')
+    expect(l.material.name).toBe('Sunta Beyaz 18')
+    expect(l.rows).toHaveLength(1)
+    expect([l.kerf, l.trim]).toEqual([3.2, 10])
+    await Promise.all([
+      updateCutList(l.id, (x) => ({ ...x, name: x.name + 'a' })),
+      updateCutList(l.id, (x) => ({ ...x, name: x.name + 'b' })),
+    ])
+    expect((await getCutList(l.id))!.name).toHaveLength('Raf işi'.length + 2)
+    await new Promise((r) => setTimeout(r, 5))
+    const m = await createCutList('İkinci')
+    expect((await listCutLists()).map((x) => x.id)).toEqual([m.id, l.id])
+    await deleteCutList(l.id)
+    expect(await getCutList(l.id)).toBeUndefined()
+  })
+  test('sürüm 2 veritabanında projeler okunur', async () => {
+    const p = await createProject('P', '')
+    expect((await getProject(p.id))!.name).toBe('P')
+  })
 })

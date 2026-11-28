@@ -79,3 +79,24 @@ export interface Project {
   settings: Settings
   modules: CabinetModule[]
 }
+
+export interface CutListRow {
+  id: string
+  name: string
+  length: number
+  width: number
+  qty: number
+  grainLocked: boolean
+}
+
+export interface CutList {
+  schemaVersion: 1
+  id: string
+  name: string
+  createdAt: number
+  updatedAt: number
+  material: Material
+  kerf: number
+  trim: number
+  rows: CutListRow[]
+}

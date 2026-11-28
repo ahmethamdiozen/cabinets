@@ -1,5 +1,6 @@
-import { DEFAULT_SETTINGS } from '../domain/settings'
-import type { Project, Settings } from '../domain/types'
+import { newCutListRow } from '../domain/cutList'
+import { DEFAULT_SETTINGS, getMaterial } from '../domain/settings'
+import type { CutList, Project, Settings } from '../domain/types'
 import { db } from './db'
 
 const SETTINGS_KEY = 'defaultSettings'
@@ -54,4 +55,44 @@ export async function updateProject(id: string, fn: (p: Project) => Project): Pr
     const next = fn(cur)
     await db.projects.put({ ...next, updatedAt: Math.max(Date.now(), cur.updatedAt + 1) })
   })
+}
+
+// ---------- Kesim listeleri ----------
+
+export async function listCutLists(): Promise<CutList[]> {
+  return db.cutLists.orderBy('updatedAt').reverse().toArray()
+}
+
+export async function getCutList(id: string): Promise<CutList | undefined> {
+  return db.cutLists.get(id)
+}
+
+export async function createCutList(name: string): Promise<CutList> {
+  const s = await getDefaultSettings()
+  const now = Date.now()
+  const l: CutList = {
+    schemaVersion: 1,
+    id: crypto.randomUUID(),
+    name,
+    createdAt: now,
+    updatedAt: now,
+    material: { ...getMaterial(s, s.carcassMaterialId) },
+    kerf: s.kerf,
+    trim: s.sheetTrim,
+    rows: [newCutListRow()],
+  }
+  await db.cutLists.add(l)
+  return l
+}
+
+export async function updateCutList(id: string, fn: (l: CutList) => CutList): Promise<void> {
+  await db.transaction('rw', db.cutLists, async () => {
+    const cur = await db.cutLists.get(id)
+    if (!cur) return
+    await db.cutLists.put({ ...fn(cur), updatedAt: Math.max(Date.now(), cur.updatedAt + 1) })
+  })
+}
+
+export async function deleteCutList(id: string): Promise<void> {
+  await db.cutLists.delete(id)
 }
