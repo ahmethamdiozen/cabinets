@@ -36,3 +36,13 @@ test('varsayılan ayarlar: ilkinde DEFAULT_SETTINGS, kaydedilince yeni projeye k
   const p = await createProject('X', '')
   expect(p.settings.kerf).toBe(4)
 })
+
+test('updateProject ardışık güncellemeleri kaybetmez', async () => {
+  const { updateProject } = await import('./repo')
+  const p = await createProject('X', '')
+  await Promise.all([
+    updateProject(p.id, (x) => ({ ...x, notes: x.notes + 'a' })),
+    updateProject(p.id, (x) => ({ ...x, notes: x.notes + 'b' })),
+  ])
+  expect((await getProject(p.id))!.notes).toHaveLength(2)
+})

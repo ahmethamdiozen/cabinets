@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { formatMm, parseMm } from '../../domain/number'
 
 interface Props {
@@ -16,16 +16,18 @@ interface Props {
 export function NumberInput({ label, value, onChange, suffix = 'mm', min = 0 }: Props) {
   const [text, setText] = useState(formatMm(value))
   const [focused, setFocused] = useState(false)
+  const id = useId()
 
   useEffect(() => {
     if (!focused) setText(formatMm(value))
   }, [value, focused])
 
   return (
-    <label className="field">
-      <span>{label}</span>
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
       <div className="field-input num">
         <input
+          id={id}
           inputMode="decimal"
           value={text}
           onFocus={(e) => {
@@ -42,29 +44,31 @@ export function NumberInput({ label, value, onChange, suffix = 'mm', min = 0 }: 
             if (n !== null && n >= min) onChange(n)
           }}
         />
-        {suffix && <span className="suffix">{suffix}</span>}
+        {suffix && <span className="suffix" aria-hidden="true">{suffix}</span>}
       </div>
-    </label>
+    </div>
   )
 }
 
 export function TextInput({ label, value, onChange, placeholder }: { label: string; value: string; onChange(v: string): void; placeholder?: string }) {
+  const id = useId()
   return (
-    <label className="field">
-      <span>{label}</span>
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
       <div className="field-input">
-        <input value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+        <input id={id} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
       </div>
-    </label>
+    </div>
   )
 }
 
 export function Select<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange(v: T): void }) {
+  const id = useId()
   return (
-    <label className="field">
-      <span>{label}</span>
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
       <div className="field-input">
-        <select value={value} onChange={(e) => onChange(e.target.value as T)}>
+        <select id={id} value={value} onChange={(e) => onChange(e.target.value as T)}>
           {options.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
@@ -72,7 +76,7 @@ export function Select<T extends string>({ label, value, options, onChange }: { 
           ))}
         </select>
       </div>
-    </label>
+    </div>
   )
 }
 

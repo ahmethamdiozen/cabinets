@@ -6,6 +6,7 @@ import '@fontsource/barlow-condensed/700.css'
 import './styles.css'
 import { HashRouter, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
+import { ProjectPage } from './pages/ProjectPage'
 import { ProjectsPage } from './pages/ProjectsPage'
 import { SettingsPage } from './pages/SettingsPage'
 
@@ -16,6 +17,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<ProjectsPage />} />
           <Route path="/ayarlar" element={<SettingsPage />} />
+          <Route path="/p/:id/*" element={<ProjectPage />} />
           <Route path="*" element={<p className="empty">Sayfa bulunamadı.</p>} />
         </Routes>
       </Layout>

@@ -45,3 +45,13 @@ export async function createProject(name: string, customer: string): Promise<Pro
   await db.projects.add(p)
   return p
 }
+
+/** Veritabanındaki en güncel hâl üzerinde değişiklik uygular (hızlı ardışık düzenlemelerde kayıp olmaz). */
+export async function updateProject(id: string, fn: (p: Project) => Project): Promise<void> {
+  await db.transaction('rw', db.projects, async () => {
+    const cur = await db.projects.get(id)
+    if (!cur) return
+    const next = fn(cur)
+    await db.projects.put({ ...next, updatedAt: Math.max(Date.now(), cur.updatedAt + 1) })
+  })
+}
