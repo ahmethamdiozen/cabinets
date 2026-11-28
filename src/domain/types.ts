@@ -54,6 +54,27 @@ export interface CabinetModule {
   hasBottom: boolean
   topRails: boolean
   door: DoorConfig
+  /** Arkadan giren kolon/kiriş/boru boşlukları (isteğe bağlı) */
+  notches?: Notch[]
+}
+
+/** Önden bakınca: x soldan, y gövde altından (ayak hariç), derinlik arkadan içeri. */
+export interface Notch {
+  id: string
+  x: number
+  width: number
+  y: number
+  height: number
+  depth: number
+}
+
+/** Parça üzerindeki kertik: parçanın boy (u) / en (v) başlangıcına göre. */
+export interface PartNotch {
+  u0: number
+  u1: number
+  v0: number
+  v1: number
+  text: string
 }
 
 /** length = damar yönündeki ölçü (dikey parçalarda boy, yatay parçalarda en) */
@@ -66,6 +87,8 @@ export interface Part {
   qty: number
   materialId: string
   grainLocked: boolean
+  notches?: PartNotch[]
+  note?: string
 }
 
 export interface Project {
