@@ -1,0 +1,39 @@
+import { expect, test } from 'vitest'
+import { createModule } from '../domain/modules/presets'
+import { DEFAULT_SETTINGS } from '../domain/settings'
+import type { Project } from '../domain/types'
+import { exportProject, parseProjectFile } from './io'
+
+const project: Project = {
+  schemaVersion: 1, id: 'p1', name: 'Mutfak', customer: 'Ahmet Bey', notes: '', createdAt: 1, updatedAt: 2,
+  settings: DEFAULT_SETTINGS, modules: [createModule('kitchenBase'), createModule('wardrobe')],
+}
+
+test('dışa aktar → içe aktar: modüller aynı, id yeni, ad işaretli', () => {
+  const r = parseProjectFile(exportProject(project))
+  if (!r.ok) throw new Error(r.error)
+  expect(r.project.modules).toEqual(project.modules)
+  expect(r.project.id).not.toBe('p1')
+  expect(r.project.name).toBe('Mutfak (içe aktarıldı)')
+})
+
+test('JSON değil', () => {
+  expect(parseProjectFile('not json')).toEqual({ ok: false, error: 'Dosya okunamadı: geçerli bir JSON değil' })
+})
+test('başka uygulamanın dosyası', () => {
+  expect(parseProjectFile('{"app":"baska"}')).toEqual({ ok: false, error: 'Bu dosya bir Dolap Hesap projesi değil' })
+  expect(parseProjectFile('null')).toEqual({ ok: false, error: 'Bu dosya bir Dolap Hesap projesi değil' })
+})
+test('daha yeni sürüm', () => {
+  const text = JSON.stringify({ app: 'dolap-hesap', schemaVersion: 2, project })
+  expect(parseProjectFile(text)).toEqual({ ok: false, error: 'Bu dosya daha yeni bir sürümden, uygulamayı güncelleyin' })
+})
+test('bozuk proje', () => {
+  const broken = { error: 'Proje dosyası bozuk', ok: false }
+  const wrap = (p: unknown) => JSON.stringify({ app: 'dolap-hesap', schemaVersion: 1, project: p })
+  expect(parseProjectFile(wrap({ ...project, modules: 'x' }))).toEqual(broken)
+  const { width: _w, ...noWidth } = project.modules[0]
+  expect(parseProjectFile(wrap({ ...project, modules: [noWidth] }))).toEqual(broken)
+  expect(parseProjectFile(wrap({ ...project, settings: { ...DEFAULT_SETTINGS, materials: [{ id: 'x' }] } }))).toEqual(broken)
+  expect(parseProjectFile(wrap({ ...project, name: 5 }))).toEqual(broken)
+})
