@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { formatMm } from '../../domain/number'
 import { sheetPlacements } from '../../optimizer/guillotine'
+import { placementNotchRects } from '../../optimizer/notchDraw'
 import type { OptimizeInput, SheetLayout } from '../../optimizer/types'
 
 /** Plakanın ölçekli çizimi: numaralı parçalar, taralı artıklar, damar yönü. */
@@ -11,6 +12,7 @@ export function SheetSvg({ sheet, input, title }: { sheet: SheetLayout; input: O
   const stroke = L / 700
   const placements = sheetPlacements(sheet)
   const label = Math.min(L, W) / 14
+  const byId = new Map(input.pieces.map((p) => [p.id, p]))
 
   return (
     <svg viewBox={`${-L * 0.01} ${-W * 0.07} ${L * 1.02} ${W * 1.08}`} role="img" aria-label={title}>
@@ -33,6 +35,19 @@ export function SheetSvg({ sheet, input, title }: { sheet: SheetLayout; input: O
         return (
           <g key={p.pieceId}>
             <rect x={p.x} y={p.y} width={p.w} height={p.h} fill="var(--wood)" stroke="var(--wood-edge)" strokeWidth={stroke} />
+            {placementNotchRects(p, byId.get(p.pieceId)!).map((r, k) => (
+              <rect
+                key={k}
+                x={r.x}
+                y={r.y}
+                width={r.w}
+                height={r.h}
+                fill={`url(#${hatch})`}
+                stroke="var(--cut)"
+                strokeWidth={stroke}
+                strokeDasharray={`${stroke * 6} ${stroke * 4}`}
+              />
+            ))}
             <text
               x={p.x + p.w / 2}
               y={p.y + p.h / 2}

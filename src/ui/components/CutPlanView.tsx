@@ -4,6 +4,7 @@ import { formatMm } from '../../domain/number'
 import { cutSteps } from '../../optimizer/cutSequence'
 import type { Direction, Layout, OptimizeResult } from '../../optimizer/types'
 import { useOptimizer } from '../hooks/useOptimizer'
+import { RowExtras } from '../pages/PartsPage'
 import { SheetSvg } from './SheetSvg'
 
 const DIR_LABEL: Record<Direction, string> = { along: 'Boyuna', across: 'Enine' }
@@ -126,7 +127,10 @@ function MaterialPlan({ job, result, rows }: { job: CutJob; result: OptimizeResu
                     {formatMm(r.length)}×{formatMm(r.width)}
                   </td>
                   <td className="num">{r.qty} adet</td>
-                  <td className="muted">{r.names.join(', ')}</td>
+                  <td className="muted">
+                    {r.names.join(', ')}
+                    <RowExtras row={r} />
+                  </td>
                 </tr>
               ))}
             </tbody>

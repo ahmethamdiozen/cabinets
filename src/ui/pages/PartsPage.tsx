@@ -28,6 +28,20 @@ export function ModuleErrors({ errors }: { errors: { moduleName: string; message
   )
 }
 
+/** Kertik metinleri ve notlar: listede parça adının altında. */
+export function RowExtras({ row }: { row: PartRow }) {
+  return (
+    <>
+      {row.notches.length > 0 && <div className="subline">Kertikli: {row.notches.map((n) => n.text).join('; ')}</div>}
+      {row.notes.map((n) => (
+        <div key={n} className="subline">
+          Not: {n}
+        </div>
+      ))}
+    </>
+  )
+}
+
 export function groupByMaterial(rows: PartRow[]): Map<string, PartRow[]> {
   const g = new Map<string, PartRow[]>()
   for (const r of rows) g.set(r.materialId, [...(g.get(r.materialId) ?? []), r])
@@ -83,7 +97,10 @@ export function PartsPage({ project }: { project: Project }) {
                       </td>
                       <td className="num">{r.qty}</td>
                       <td>{r.grainLocked ? 'Boy yönünde' : ''}</td>
-                      <td className="muted">{r.names.join(', ')}</td>
+                      <td className="muted">
+                        {r.names.join(', ')}
+                        <RowExtras row={r} />
+                      </td>
                     </tr>
                   ))}
                 </tbody>

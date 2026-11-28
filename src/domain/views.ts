@@ -44,7 +44,7 @@ export function projectView(geo: ModuleGeometry, m: CabinetModule, s: Settings, 
   const parts: [ViewRect, number][] = []
   for (const gp of geo.parts) {
     const { solid } = gp
-    const name = solid.qualifier ? `${solid.name} (${solid.qualifier})` : solid.name
+    const name = solid.qualifier ? `${solid.name}, ${solid.qualifier}` : solid.name
     pieceBoxes(gp).forEach((boxes, i) => {
       const r = gp.pieces[i].rect
       const label = `${name} ${formatMm(r.u1 - r.u0)} × ${formatMm(r.v1 - r.v0)}`

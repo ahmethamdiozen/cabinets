@@ -1,8 +1,9 @@
 import { Link, useParams } from 'react-router-dom'
 import { generateModuleParts } from '../../domain/generate'
+import { NOTCH_PRESETS } from '../../domain/modules/notches'
 import { MODULE_KIND_LABELS } from '../../domain/modules/presets'
-import type { DoorConfig, DoorKind, EdgeOverlay, JoinType } from '../../domain/types'
-import { CabinetPreview } from '../components/CabinetPreview'
+import type { DoorConfig, DoorKind, EdgeOverlay, ExtraPart, JoinType, Notch } from '../../domain/types'
+import { CabinetViews } from '../components/CabinetViews'
 import { Dim, NumberInput, Select, TextInput } from '../components/NumberInput'
 import { useProject } from '../hooks/useProject'
 
@@ -36,6 +37,11 @@ export function ModuleEditorPage() {
   const { parts, errors } = generateModuleParts(m, project.settings)
   const matName = (mid: string) => project.settings.materials.find((x) => x.id === mid)?.name ?? mid
   const hinged = m.door.kind !== 'none' && m.door.kind !== 'sliding'
+  const notches = m.notches ?? []
+  const extras = m.extraParts ?? []
+  const setNotch = (nid: string, patch: Partial<Notch>) => set({ notches: notches.map((n) => (n.id === nid ? { ...n, ...patch } : n)) })
+  const setExtra = (eid: string, patch: Partial<ExtraPart>) => set({ extraParts: extras.map((e) => (e.id === eid ? { ...e, ...patch } : e)) })
+  const matOptions = project.settings.materials.map((x) => ({ value: x.id, label: x.name }))
 
   return (
     <>
@@ -123,11 +129,83 @@ export function ModuleEditorPage() {
               )}
             </div>
           </fieldset>
+
+          <fieldset>
+            <legend>Kertikler (kolon, kiriş, boru)</legend>
+            <p className="muted" style={{ marginTop: 0 }}>
+              Arkadan giren boşluk. Ölçüler dolaba önden bakınca; yükseklik gövde altından, ayak hariç.
+            </p>
+            <div className="actions" style={{ marginBottom: 10 }}>
+              {NOTCH_PRESETS.map((p) => (
+                <button key={p.key} type="button" className="btn small" onClick={() => set({ notches: [...notches, p.make(m, project.settings)] })}>
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <ul className="list">
+              {notches.map((n, i) => (
+                <li key={n.id} className="row">
+                  <strong>Kertik {i + 1}</strong>
+                  <div className="grid grow">
+                    <NumberInput label="Soldan" value={n.x} onChange={(x) => setNotch(n.id, { x })} />
+                    <NumberInput label="En" value={n.width} onChange={(width) => setNotch(n.id, { width })} />
+                    <NumberInput label="Gövde altından" value={n.y} onChange={(y) => setNotch(n.id, { y })} />
+                    <NumberInput label="Yükseklik" value={n.height} onChange={(height) => setNotch(n.id, { height })} />
+                    <NumberInput label="Derinlik" value={n.depth} onChange={(depth) => setNotch(n.id, { depth })} />
+                  </div>
+                  <button type="button" className="btn small danger" onClick={() => set({ notches: notches.filter((x) => x.id !== n.id) })}>
+                    Sil
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </fieldset>
+
+          <fieldset>
+            <legend>Ek parçalar</legend>
+            <p className="muted" style={{ marginTop: 0 }}>
+              Programın çıkarmadığı parçaları elle ekleyin; adet, modül adediyle çarpılır.
+            </p>
+            <ul className="list">
+              {extras.map((e) => (
+                <li key={e.id} className="row">
+                  <div className="grid wide grow">
+                    <TextInput label="Ad" value={e.name} onChange={(name) => setExtra(e.id, { name })} />
+                    <Select label="Malzeme" value={e.materialId} options={matOptions} onChange={(materialId) => setExtra(e.id, { materialId })} />
+                  </div>
+                  <div className="grid-3">
+                    <NumberInput label="Boy" value={e.length} onChange={(length) => setExtra(e.id, { length })} />
+                    <NumberInput label="En" value={e.width} onChange={(width) => setExtra(e.id, { width })} />
+                    <NumberInput label="Adet" suffix="" min={1} value={e.qty} onChange={(qty) => setExtra(e.id, { qty })} />
+                  </div>
+                  <div className="grid wide grow">
+                    <TextInput label="Not" value={e.note} onChange={(note) => setExtra(e.id, { note })} placeholder="ör. kolon tarafı" />
+                  </div>
+                  <button type="button" className="btn small danger" onClick={() => set({ extraParts: extras.filter((x) => x.id !== e.id) })}>
+                    Sil
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="actions" style={{ marginTop: 10 }}>
+              <button
+                type="button"
+                className="btn"
+                onClick={() =>
+                  set({
+                    extraParts: [...extras, { id: crypto.randomUUID(), name: '', length: 0, width: 0, qty: 1, materialId: project.settings.carcassMaterialId, note: '' }],
+                  })
+                }
+              >
+                Ek parça ekle
+              </button>
+            </div>
+          </fieldset>
         </div>
 
         <div className="sticky">
           <div className="sheet">
-            <CabinetPreview module={m} settings={project.settings} />
+            {errors.length === 0 && <CabinetViews module={m} settings={project.settings} />}
           </div>
           {errors.length > 0 ? (
             <div className="alert" role="alert">
@@ -152,7 +230,15 @@ export function ModuleEditorPage() {
                 <tbody>
                   {parts.map((p, i) => (
                     <tr key={i}>
-                      <td>{p.name}</td>
+                      <td>
+                        {p.name}
+                        {p.notches?.map((n, k) => (
+                          <div key={k} className="subline">
+                            {n.text}
+                          </div>
+                        ))}
+                        {p.note && <div className="subline">Not: {p.note}</div>}
+                      </td>
                       <td>
                         <Dim a={p.length} b={p.width} />
                       </td>
