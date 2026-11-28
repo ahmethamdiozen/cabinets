@@ -4,6 +4,8 @@ export interface Piece {
   length: number
   width: number
   grainLocked: boolean
+  /** Kertikler, parçanın boy (u) / en (v) başlangıcına göre; plakadan dikdörtgen kesilir, kertik sonra açılır. */
+  notches?: { u0: number; u1: number; v0: number; v1: number }[]
 }
 
 export interface OptimizeInput {

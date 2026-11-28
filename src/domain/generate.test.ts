@@ -48,3 +48,17 @@ test('generateProjectParts: bozuk modül hatası adıyla gelir, sağlam modül p
   expect(r.parts.length).toBeGreaterThan(0)
   expect(r.parts.every((x) => x.moduleId === good.id)).toBe(true)
 })
+
+describe('ek parçalar', () => {
+  const extra = (over = {}) => ({ id: 'e1', name: 'Baza', length: 560, width: 100, qty: 2, materialId: 'govde', note: 'arka baza', ...over })
+  test('modül adediyle çarpılır, not taşınır', () => {
+    const { parts, errors } = generateModuleParts(base({ quantity: 3, extraParts: [extra()] }), s)
+    expect(errors).toEqual([])
+    const p = parts.find((x) => x.name === 'Baza')!
+    expect([p.length, p.width, p.qty, p.note, p.materialId]).toEqual([560, 100, 6, 'arka baza', 'govde'])
+  })
+  test('geçersiz ek parça', () => {
+    expect(validateModule(base({ extraParts: [extra({ length: 0 })] }), s)).toContain('Ek parça ölçüleri ve adedi sıfırdan büyük olmalı')
+    expect(validateModule(base({ extraParts: [extra({ qty: 1.5 })] }), s)).toContain('Ek parça ölçüleri ve adedi sıfırdan büyük olmalı')
+  })
+})

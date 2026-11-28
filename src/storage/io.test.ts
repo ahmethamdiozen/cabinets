@@ -37,3 +37,20 @@ test('bozuk proje', () => {
   expect(parseProjectFile(wrap({ ...project, settings: { ...DEFAULT_SETTINGS, materials: [{ id: 'x' }] } }))).toEqual(broken)
   expect(parseProjectFile(wrap({ ...project, name: 5 }))).toEqual(broken)
 })
+
+test('kertik/ek parça alanı olmayan eski dosya açılır ve aynı parçaları verir', async () => {
+  const { generateProjectParts } = await import('../domain/generate')
+  const r = parseProjectFile(exportProject(project))
+  if (!r.ok) throw new Error(r.error)
+  expect(r.project.modules.every((m) => m.notches === undefined && m.extraParts === undefined)).toBe(true)
+  expect(generateProjectParts(r.project).parts.map(({ moduleId: _m, ...p }) => p)).toEqual(generateProjectParts(project).parts.map(({ moduleId: _m, ...p }) => p))
+})
+
+test('bozuk kertik veya ek parça reddedilir', () => {
+  const broken = { error: 'Proje dosyası bozuk', ok: false }
+  const wrap = (mod: object) => JSON.stringify({ app: 'dolap-hesap', schemaVersion: 1, project: { ...project, modules: [{ ...project.modules[0], ...mod }] } })
+  expect(parseProjectFile(wrap({ notches: [{ x: 'a' }] }))).toEqual(broken)
+  expect(parseProjectFile(wrap({ extraParts: [{ id: 'e', name: 'B', length: 1, width: 1, qty: 1, materialId: 'yok', note: '' }] }))).toEqual(broken)
+  const ok = parseProjectFile(wrap({ notches: [{ id: 'n', x: 0, width: 100, y: 0, height: 100, depth: 50 }], extraParts: [{ id: 'e', name: 'B', length: 1, width: 1, qty: 1, materialId: 'govde', note: '' }] }))
+  expect(ok.ok).toBe(true)
+})

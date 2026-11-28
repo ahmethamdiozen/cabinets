@@ -22,6 +22,8 @@ export function cutListJob(list: CutList): { job: CutJob | null; legend: PartRow
       qty: r.qty,
       grainLocked: r.grainLocked,
       names: r.name.trim() ? [r.name.trim()] : [],
+      notches: [],
+      notes: [],
     })
   })
   if (legend.length === 0) return { job: null, legend }

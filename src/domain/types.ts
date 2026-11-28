@@ -56,6 +56,18 @@ export interface CabinetModule {
   door: DoorConfig
   /** Arkadan giren kolon/kiriş/boru boşlukları (isteğe bağlı) */
   notches?: Notch[]
+  /** Elle eklenen parçalar (isteğe bağlı) */
+  extraParts?: ExtraPart[]
+}
+
+export interface ExtraPart {
+  id: string
+  name: string
+  length: number
+  width: number
+  qty: number
+  materialId: string
+  note: string
 }
 
 /** Önden bakınca: x soldan, y gövde altından (ayak hariç), derinlik arkadan içeri. */

@@ -28,7 +28,11 @@ function validSettings(s: unknown): s is Settings {
 }
 
 const EDGES = ['full', 'half', 'inset'] as const
-function validModule(m: unknown): m is CabinetModule {
+const validNotch = (n: unknown) => isObj(n) && strs(n, ['id']) && nums(n, ['x', 'width', 'y', 'height', 'depth'])
+const validExtra = (e: unknown, materialIds: string[]) =>
+  isObj(e) && strs(e, ['id', 'name', 'note']) && nums(e, ['length', 'width', 'qty']) && oneOf(e.materialId, materialIds)
+
+function validModule(m: unknown, materialIds: string[]): m is CabinetModule {
   if (!isObj(m) || !isObj(m.door)) return false
   const d = m.door
   return (
@@ -40,7 +44,9 @@ function validModule(m: unknown): m is CabinetModule {
     oneOf(d.kind, ['none', 'fullOverlay', 'halfOverlay', 'inset', 'sliding']) &&
     (d.count === undefined || isNum(d.count)) &&
     (d.left === undefined || oneOf(d.left, EDGES)) &&
-    (d.right === undefined || oneOf(d.right, EDGES))
+    (d.right === undefined || oneOf(d.right, EDGES)) &&
+    (m.notches === undefined || (Array.isArray(m.notches) && m.notches.every(validNotch))) &&
+    (m.extraParts === undefined || (Array.isArray(m.extraParts) && m.extraParts.every((e) => validExtra(e, materialIds))))
   )
 }
 
@@ -60,7 +66,7 @@ export function parseProjectFile(text: string): { ok: true; project: Project } |
     !nums(p, ['createdAt', 'updatedAt']) ||
     !validSettings(p.settings) ||
     !Array.isArray(p.modules) ||
-    !p.modules.every(validModule)
+    !p.modules.every((m) => validModule(m, ((p.settings as Settings).materials ?? []).map((x) => x.id)))
   )
     return { ok: false, error: 'Proje dosyası bozuk' }
   const project = { ...(p as unknown as Project), schemaVersion: 1 as const, id: crypto.randomUUID(), name: `${p.name} (içe aktarıldı)` }

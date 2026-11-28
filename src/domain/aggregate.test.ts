@@ -46,3 +46,25 @@ test('buildCutJobs: alt dolap → malzeme başına iş', () => {
   expect(new Set(ids).size).toBe(6)
   expect(govde.pieces[0].label).toMatch(/^\d+$/)
 })
+
+test('kertikli ve kertiksiz aynı ölçü ayrı satır; notlar toplanır', () => {
+  const n = { u0: 464, u1: 564, v0: 212, v1: 320, text: 'sağ arka köşeden 100 × 108 kertik' }
+  const rows = aggregateParts([part({ length: 564, width: 320 }), part({ length: 564, width: 320, notches: [n], note: 'dikkat' })])
+  expect(rows).toHaveLength(2)
+  const notched = rows.find((r) => r.notches.length > 0)!
+  expect(notched.notes).toEqual(['dikkat'])
+  expect(rows.find((r) => r.notches.length === 0)!.notes).toEqual([])
+})
+
+test('kertikli kilitsiz parça döndürülerek normalize edilince kertik de döner', () => {
+  const n = { u0: 212, u1: 320, v0: 464, v1: 564, text: 't' }
+  const [r] = aggregateParts([part({ length: 320, width: 564, notches: [n] })])
+  expect([r.length, r.width]).toEqual([564, 320])
+  expect(r.notches[0]).toMatchObject({ u0: 464, u1: 564, v0: 212, v1: 320 })
+})
+
+test('buildCutJobs kertikleri taşır', () => {
+  const n = { u0: 464, u1: 564, v0: 212, v1: 320, text: 't' }
+  const jobs = buildCutJobs(aggregateParts([part({ length: 564, width: 320, notches: [n] })]), s)
+  expect(jobs[0].input.pieces[0].notches).toEqual([{ u0: 464, u1: 564, v0: 212, v1: 320 }])
+})

@@ -1,6 +1,7 @@
 import { doorParts } from './doors'
 import { carcassGeometry, carcassParts } from './modules/box'
 import { validateNotches } from './modules/notches'
+import { getMaterial } from './settings'
 import type { CabinetModule, Part, Project, Settings } from './types'
 
 const isCount = (n: number, min: number) => Number.isInteger(n) && n >= min
@@ -15,6 +16,8 @@ export function validateModule(m: CabinetModule, s: Settings): string[] {
     errors.push('Raf, dikme ve adet sıfır veya pozitif tam sayı olmalı (adet en az 1)')
   if (errors.length > 0) return errors
   errors.push(...validateNotches(m, s))
+  if ((m.extraParts ?? []).some((e) => !(e.length > 0 && e.width > 0 && isCount(e.qty, 1))))
+    errors.push('Ek parça ölçüleri ve adedi sıfırdan büyük olmalı')
   if (errors.length > 0) return errors
   // Temel ölçüler geçerliyse her parçanın gerçekten pozitif çıktığını kontrol et.
   for (const p of [...carcassParts(m, s), ...doorParts(m, s)]) {
@@ -29,7 +32,18 @@ export function validateModule(m: CabinetModule, s: Settings): string[] {
 export function generateModuleParts(m: CabinetModule, s: Settings): { parts: Part[]; errors: string[] } {
   const errors = validateModule(m, s)
   if (errors.length > 0) return { parts: [], errors }
-  const parts = [...carcassParts(m, s), ...doorParts(m, s)].map((p) => ({ ...p, qty: p.qty * m.quantity }))
+  const extras: Part[] = (m.extraParts ?? []).map((e) => ({
+    moduleId: m.id,
+    moduleName: m.name,
+    name: e.name.trim() || 'Ek parça',
+    length: e.length,
+    width: e.width,
+    qty: e.qty,
+    materialId: e.materialId,
+    grainLocked: getMaterial(s, e.materialId).grained,
+    ...(e.note.trim() ? { note: e.note.trim() } : {}),
+  }))
+  const parts = [...carcassParts(m, s), ...doorParts(m, s), ...extras].map((p) => ({ ...p, qty: p.qty * m.quantity }))
   return { parts, errors }
 }
 
