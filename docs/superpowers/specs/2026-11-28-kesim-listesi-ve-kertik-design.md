@@ -142,6 +142,14 @@ Biçim:
 | Kertik arkalığı | 164 × 596 | — |
 | Ana arkalık | 548 × 596 | — |
 
+### Görünüşler (kullanıcı isteği)
+Kullanıcı dolabın her yönden nasıl göründüğünü uygulamada görüp, yanlış bir şey varsa ayarları veya elle düzeltmeleri oradan yapmak istiyor.
+- Gövde hesabı her parçayı **3B kutu listesi** olarak üretir (`Box3 = {x0,x1,y0,y1,z0,z1}`, mm, dolap koordinatlarında). Kertikli parça, dış kutusundan kesilecek bölge çıkarılınca kalan kutulardır. Parça listesi ve çizimler aynı kutulardan türetilir, ikisi birbirini tutmak zorundadır.
+- Modül düzenleyicide dört görünüş sekmesi: **Önden, Yandan (sağdan), Üstten, Alttan**. Her görünüş, kutuların o yöne dik izdüşümüdür. Uzaktaki parçalar önce çizilir, yakındakiler üstüne. Kertik bölgesi taralı, ölçüler kenarlarda yazılı.
+- Kapaklar yalnız önden görünüşte, kesik çizgiyle.
+- Bir parçaya dokunulunca adı ve ölçüsü (parça listesindeki gibi) görünüşün altında gösterilir.
+- Kullanıcı kertiklerin ve kapamaların yerini en çok bu çizimlerden kontrol edecek; bu yüzden çizim yanlışsa liste de yanlıştır, ayrı bir doğrulama gerekmez.
+
 ### Doğrulama hataları (Türkçe)
 - Bir ölçü ≤ 0, ya da derinlik ≥ D: "Kertik ölçüleri sıfırdan büyük, derinlik dolap derinliğinden küçük olmalı".
 - Kertik gövdenin dışına taşıyor: "Kertik dolabın dışına taşıyor".
@@ -153,7 +161,6 @@ Biçim:
 - Kertikli parçalar kertiksiz parçalarla birleşmez. Birleştirme anahtarına kertik imzası girer.
 - Parça listesinde "Nerede" sütununun altında kertik metni ve not görünür.
 - Kesim planına kertikli parça dış ölçüsüyle girer. Numara açıklamasında "kertikli" yazar. Çizimde kertik bölgesi taranmış gösterilir.
-- Modül önizlemesi (önden görünüş) kertiği taralı gösterir.
 
 ## 3. Elle ek parça ve not (B yolu)
 - `CabinetModule`'e isteğe bağlı `extraParts?: { id; name; length; width; qty; materialId; note }[]`.
@@ -172,7 +179,7 @@ Biçim:
 Her iki örnekte de boşluk kalmadığı kontrol edildi. Örnek 1'de taban ve tavan E ile kertilir; dikey kapama ve kertik arkalığı bu boşluğu boydan boya doldurur. Geriye yalnızca kolonun kendisi kalır.
 
 ## Benim kararlarım (kullanıcı kontrol etmeli)
-- Kapama parçaları, kertilen gövde parçalarının yanından dış yüze kadar uzanır. Kullanıcıya gösterilen ilk örnekte dikey kapama 664 idi (taban ile tavan arası); bu, taban/tavan kertiğiyle tutarsızdı (köşede 18 × 18 boşluk), 700 olarak düzeltildi.
+- Kapama parçaları, kertilen gövde parçalarının yanından dış yüze kadar uzanır (dış ölçü esaslı). Kullanıcıya ilk gösterilen 664'lük kapama tutarsızdı ve 700 olarak düzeltildi; kullanıcı dış ölçü esaslı hâli uygun buldu.
 - `y` (gövde altından) ayaksız ölçülür. Alt dolapta yerden ölçen amca ayak yüksekliğini düşmeli; ekranda etiket bunu söyler.
 - Ön ayarların başlangıç ölçüsü 100 × 100, derinliği 100.
 - Kesim listesi dosyaya kaydedilmiyor, sadece cihazda.
