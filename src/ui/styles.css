@@ -666,3 +666,21 @@ tr:last-child td {
     padding: 0;
   }
 }
+
+.scene3d {
+  width: 100%;
+  height: min(70vh, 620px, max(320px, 100vw));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  overflow: hidden;
+  background: #eef0ee;
+  touch-action: none;
+}
+.scene3d canvas {
+  display: block;
+}
+.scene3d-loading {
+  display: grid;
+  place-items: center;
+  color: var(--ink-soft);
+}

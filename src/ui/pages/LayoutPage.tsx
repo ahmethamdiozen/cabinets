@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { COLOR_OPTIONS } from '../../domain/layout/colors'
 import { findConflicts } from '../../domain/layout/conflicts'
 import { wallElevation } from '../../domain/layout/elevation'
+import { buildScene } from '../../domain/layout/scene'
 import { attachedWall, centerOf, defaultElevation, firstFreeSpot, instancesOf, originFromCenter, placedCabinets, placedLabel, placeOnWall, reanchor, type Placed } from '../../domain/layout/placement'
 import { defaultLayout, wallSegments } from '../../domain/layout/room'
 import { FILLER_MAX, wallRuns } from '../../domain/layout/runs'
@@ -18,10 +19,12 @@ import { useProject } from '../hooks/useProject'
 
 type WithLayout = Project & { layout: Layout }
 
-type LayoutView = 'plan' | 'walls'
-const LAYOUT_VIEW_LABELS: Record<LayoutView, string> = { plan: 'Üstten plan', walls: 'Duvarlar (önden)' }
+type LayoutView = 'plan' | 'walls' | '3d'
+const LAYOUT_VIEW_LABELS: Record<LayoutView, string> = { plan: 'Üstten plan', walls: 'Duvarlar (önden)', '3d': '3B görünüm' }
 const LAYOUT_VIEWS = Object.keys(LAYOUT_VIEW_LABELS) as LayoutView[]
 const VIEW_KEY = 'dolap-hesap:layoutView'
+// three.js yalnızca 3B sekmesi açılınca yüklenir; ana paket büyümez.
+const Scene3D = lazy(() => import('../components/layout/Scene3D'))
 function loadView(): LayoutView {
   try {
     const v = localStorage.getItem(VIEW_KEY)
@@ -109,6 +112,14 @@ function LayoutEditor({ project, update }: { project: WithLayout; update: Return
       ))}
     </div>
   )
+
+  if (view === '3d')
+    return (
+      <>
+        {tabs}
+        <ScenePane project={shown} placed={placed} runs={runs} />
+      </>
+    )
 
   if (view === 'walls')
     return (
@@ -386,6 +397,19 @@ function WallsView({ project, placed, runs }: { project: WithLayout; placed: Pla
         <p className="muted">Boş duvarlar: {empty.map((m) => `Duvar ${m.wallIndex + 1}`).join(', ')}.</p>
       )}
       <Summary runs={runs} />
+    </>
+  )
+}
+
+function ScenePane({ project, placed, runs }: { project: WithLayout; placed: Placed[]; runs: ReturnType<typeof wallRuns> }) {
+  const prisms = useMemo(() => buildScene(project, placed, runs.countertops), [project, placed, runs])
+  return (
+    <>
+      <h1>3B görünüm</h1>
+      {placed.length === 0 && <p className="note">Henüz yerleştirilmiş dolap yok; şimdilik yalnız oda görünüyor.</p>}
+      <Suspense fallback={<div className="scene3d scene3d-loading">3B görünüm yükleniyor…</div>}>
+        <Scene3D prisms={prisms} fileName={project.name} />
+      </Suspense>
     </>
   )
 }

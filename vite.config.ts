@@ -24,6 +24,8 @@ export default defineConfig({
       },
     }),
   ],
+  // three.js (3B görünüm) ayrı ve tembel yüklenen parça; ~570 kB beklenen boyut.
+  build: { chunkSizeWarningLimit: 650 },
   test: {
     environment: 'node',
   },
