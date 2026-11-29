@@ -294,3 +294,35 @@ export function firstFreeSpot(p: Project, dims: Pick<CabinetDims, 'width' | 'dep
   const o = originFromCenter(c, 0, dims)
   return { x: clean(o.x), y: clean(o.y), rotation: 0 }
 }
+
+/** Davlumbazın gideceği ocaklar, öncelik sırasıyla: önce ankastre ocak, sonra ocaklı fırın. */
+const COOKING: Appliance['kind'][] = ['cooktop', 'cooker']
+
+/**
+ * Yeni cihazın ilk yeri. Davlumbaz, üstünde henüz davlumbaz olmayan bir ocağın tam üstüne
+ * ortalanır (aynı duvar, duvar uçlarına taşmadan); ocak yoksa ilk boş yer.
+ */
+export function applianceSpot(p: Project, a: Appliance): SnapResult {
+  const dims = applianceDims(a)
+  if (a.kind === 'hood') {
+    const segs = wallSegments(p.layout!.walls)
+    const placed = placedCabinets(p)
+    const onWall = (x: Placed) => {
+      const at = attachedWall(segs, x.placement, x.dims.width)
+      return at ? { x, ...at } : null
+    }
+    const hoods = placed.filter((x) => x.appliance?.kind === 'hood').map(onWall).filter((x) => !!x)
+    const cookers = placed
+      .filter((x) => x.appliance && COOKING.includes(x.appliance.kind))
+      .map(onWall)
+      .filter((x) => !!x)
+      .sort((x, y) => COOKING.indexOf(x.x.appliance!.kind) - COOKING.indexOf(y.x.appliance!.kind))
+    const free = cookers.find((c) => !hoods.some((h) => h.seg.index === c.seg.index && h.u0 < c.u1 - 0.5 && c.u0 < h.u1 - 0.5))
+    if (free && free.seg.length >= dims.width) {
+      const mid = (free.u0 + free.u1) / 2
+      const u0 = Math.min(Math.max(0, mid - dims.width / 2), free.seg.length - dims.width)
+      return { ...placeOnWall(free.seg, clean(u0), dims.width), wallIndex: free.seg.index }
+    }
+  }
+  return firstFreeSpot(p, dims, a.elevation, a.height)
+}

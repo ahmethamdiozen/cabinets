@@ -5,7 +5,7 @@ import { COLOR_OPTIONS } from '../../domain/layout/colors'
 import { findConflicts } from '../../domain/layout/conflicts'
 import { wallElevation } from '../../domain/layout/elevation'
 import { buildScene } from '../../domain/layout/scene'
-import { applianceDims, attachedWall, cabinetDims, centerOf, defaultElevation, firstFreeSpot, instancesOf, originFromCenter, placedCabinets, placeOnWall, reanchor, removePose, updatePose, type Placed, type Pose } from '../../domain/layout/placement'
+import { applianceSpot, attachedWall, cabinetDims, centerOf, defaultElevation, firstFreeSpot, instancesOf, originFromCenter, placedCabinets, placeOnWall, reanchor, removePose, updatePose, type Placed, type Pose } from '../../domain/layout/placement'
 import { defaultLayout, wallSegments } from '../../domain/layout/room'
 import { MIN_FILLER } from '../../domain/layout/parts'
 import { FILLER_MAX, wallRuns } from '../../domain/layout/runs'
@@ -46,7 +46,7 @@ function addPlacement(p: WithLayout, m: CabinetModule, instance: number, id: str
 
 function addAppliance(p: WithLayout, kind: ApplianceKind, id: string): WithLayout {
   const a = newAppliance(kind, p.layout, { x: 0, y: 0, rotation: 0 }, id)
-  const spot = firstFreeSpot(p, applianceDims(a), a.elevation, a.height)
+  const spot = applianceSpot(p, a)
   return { ...p, layout: { ...p.layout, appliances: [...(p.layout.appliances ?? []), { ...a, x: spot.x, y: spot.y, rotation: spot.rotation }] } }
 }
 
@@ -243,7 +243,7 @@ function LayoutEditor({ project, update }: { project: WithLayout; update: Return
           ))}
         </div>
         <p className="muted" style={{ marginBottom: 0 }}>
-          Bulaşık ve çamaşır makinesinin üstünden tezgah geçer; solo fırın tezgahı böler. Ocak ve eviye tezgahın üstüne konur.
+          Bulaşık ve çamaşır makinesinin üstünden tezgah geçer; solo fırın tezgahı böler. Ocak ve eviye tezgahın üstüne konur; davlumbaz ocağın üstüne gelir.
         </p>
       </section>
 

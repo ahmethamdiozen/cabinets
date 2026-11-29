@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { DEFAULT_SETTINGS as s } from '../settings'
 import type { Wall } from '../types'
 import { newAppliance } from './appliances'
-import { attachedWall, cabinetDims, firstFreeSpot, footprint, instancesOf, livePlacements, placedCabinets, reanchor, removePose, snapPlacement, updatePose } from './placement'
+import { applianceSpot, attachedWall, cabinetDims, firstFreeSpot, footprint, instancesOf, livePlacements, placedCabinets, reanchor, removePose, snapPlacement, updatePose } from './placement'
 import { newWall, wallSegments } from './room'
 import { mod, pl, project } from './testUtils'
 
@@ -115,5 +115,24 @@ describe('cihazlar', () => {
     p.layout!.appliances = [newAppliance('fridge', p.layout!, { x: 3000, y: 1000, rotation: 90 }, 'a')]
     const walls = p.layout!.walls.map((w, i) => (i === 0 || i === 2 ? { ...w, length: 3200 } : w))
     expect(reanchor(p, walls).appliances![0]).toMatchObject({ x: 3200, y: 1000 })
+  })
+  test('davlumbaz ocağın üstüne ortalanır; ocak yoksa ilk boş yere', () => {
+    const p = project([], [])
+    const l = p.layout!
+    const hood = newAppliance('hood', l, { x: 0, y: 0, rotation: 0 }, 'h')
+    expect(applianceSpot(p, hood)).toMatchObject({ x: 0, y: 0, rotation: 0 })
+    // Duvar 1'de 1200'den başlayan 580'lik ocak → orta 1490, 600'lük davlumbaz 1190'dan başlar.
+    l.appliances = [newAppliance('cooktop', l, { x: 1200, y: 0, rotation: 0 }, 'c')]
+    expect(applianceSpot(p, hood)).toMatchObject({ x: 1190, y: 0, rotation: 0, wallIndex: 0 })
+    // Duvar ucundaki ocakta davlumbaz duvardan taşmaz.
+    l.appliances = [newAppliance('cooktop', l, { x: 2420, y: 0, rotation: 0 }, 'c')]
+    expect(applianceSpot(p, hood)).toMatchObject({ x: 2400, y: 0 })
+    // Ocağın üstünde zaten davlumbaz varsa ikincisi oraya değil, ocaklı fırının üstüne gider.
+    l.appliances = [
+      newAppliance('cooktop', l, { x: 1200, y: 0, rotation: 0 }, 'c'),
+      newAppliance('hood', l, { x: 1190, y: 0, rotation: 0 }, 'h1'),
+      newAppliance('cooker', l, { x: 3000, y: 1000, rotation: 90 }, 'f'),
+    ]
+    expect(applianceSpot(p, hood)).toMatchObject({ x: 3000, y: 1000, rotation: 90, wallIndex: 1 })
   })
 })
