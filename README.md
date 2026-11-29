@@ -5,7 +5,7 @@ Marangozlar için dolap hesap aracı. Dolabın dış ölçülerini ve birkaç se
 - gövde ve kapak parça listesi (aynı ölçüdeki parçalar birleştirilmiş),
 - malzeme başına kaç plaka gideceği,
 - daire testereyle kesilebilecek kesim planı: her kesim uçtan uca düz, boyuna ve enine sonuçlar yan yana, adım adım kesim talimatı.
-- **Yerleşim:** odanın duvarlarını ölçü ve dönüş açısıyla girip (pencere, kapı dahil) dolapları üstten planda sürükleyerek yerleştirme. Dolaplar duvara ve komşu dolaba yapışır, çakışmalar uyarılır; tezgah ve dolgu ölçüleri çıkar. Her duvarın ölçülü önden görünüşü yazdırılabilir, 3B görünüm döndürülüp PNG olarak kaydedilebilir.
+- **Yerleşim:** odanın duvarlarını ölçü ve dönüş açısıyla girip (pencere, kapı dahil) dolapları üstten planda sürükleyerek yerleştirme. Dolaplar duvara ve komşu dolaba yapışır, çakışmalar uyarılır; tezgah ve dolgu ölçüleri çıkar. Her duvarın ölçülü önden görünüşü yazdırılabilir, 3B görünüm döndürülüp PNG olarak kaydedilebilir. Buzdolabı, bulaşık/çamaşır makinesi, fırın, ocak, eviye ve davlumbaz da yerleştirilir (planda, görünüşte ve 3B'de çizilir). Dolgular istenirse parça listesine ve kesim planına eklenir; tezgah ölçüleri parça listesinde sipariş için yazılır. Yerleşimde geri al / yinele (Ctrl/⌘+Z) vardır.
 
 Her şey telefonda veya bilgisayarda, tarayıcının içinde çalışır. İnternet gerekmez, projeler o cihazda saklanır. Başka cihaza taşımak için proje sayfasında **Dosyaya kaydet**, diğer cihazda **Dosyadan aç**.
 

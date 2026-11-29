@@ -1,9 +1,9 @@
 import { useMemo, useRef, type PointerEvent as RPointerEvent } from 'react'
 import { resolveColors } from '../../../domain/layout/colors'
-import { centerOf, placedLabel, reanchor, snapPlacement, type Placed } from '../../../domain/layout/placement'
+import { APPLIANCES, COUNTER_INSET } from '../../../domain/layout/appliances'
+import { centerOf, frameOf, reanchor, snapPlacement, updatePose, type Placed } from '../../../domain/layout/placement'
 import { cornerPoints, moveCorner, wallOutlines, wallSegments, type WallSegment } from '../../../domain/layout/room'
 import type { Countertop } from '../../../domain/layout/runs'
-import { tierOf } from '../../../domain/layout/runs'
 import { add, cross, mul, sub, type Vec } from '../../../domain/layout/vec'
 import { formatMm } from '../../../domain/number'
 import type { Layout, Project } from '../../../domain/types'
@@ -112,7 +112,7 @@ export function PlanView({ project, placed, conflictIds, countertops, selectedId
       const p = { x: Math.round(m.x), y: Math.round(m.y) }
       return (l) => {
         const walls = moveCorner(l.walls, d.index, p)
-        return { ...l, walls, placements: reanchor({ ...project, layout: l }, walls) }
+        return { ...l, walls, ...reanchor({ ...project, layout: l }, walls) }
       }
     }
     const me = placed.find((x) => x.placement.id === d.id)
@@ -120,7 +120,7 @@ export function PlanView({ project, placed, conflictIds, countertops, selectedId
     const others = placed.filter((x) => x.placement.id !== d.id)
     const s = snapPlacement(sub(m, d.offset), d.rotation, me.dims, segs, others)
     d.rotation = s.rotation
-    return (l) => ({ ...l, placements: l.placements.map((x) => (x.id === d.id ? { ...x, x: s.x, y: s.y, rotation: s.rotation } : x)) })
+    return (l) => updatePose(l, d.id, { x: s.x, y: s.y, rotation: s.rotation })
   }
 
   const itemMove = (e: RPointerEvent) => {
@@ -181,13 +181,13 @@ export function PlanView({ project, placed, conflictIds, countertops, selectedId
           )
         })}
         {ordered.map((p) => {
-          const tier = tierOf(p.module, p.placement)
+          const tier = p.tier
           const sel = p.placement.id === selectedId
           const bad = conflictIds.has(p.placement.id)
           // Alt dolabın adı ön tarafta: üstündeki asma dolabın adıyla çakışmasın.
-          const c = tier === 'upper' ? centerOf(p.placement, p.dims) : add(p.corners[0], add(mul(sub(p.corners[1], p.corners[0]), 0.5), mul(sub(p.corners[3], p.corners[0]), 0.72)))
-          const { door } = resolveColors(p.module, layout)
-          const name = placedLabel(p)
+          const c = tier === 'upper' || tier === 'counter' ? centerOf(p.placement, p.dims) : add(p.corners[0], add(mul(sub(p.corners[1], p.corners[0]), 0.5), mul(sub(p.corners[3], p.corners[0]), 0.72)))
+          const fill = p.module ? resolveColors(p.module, layout).door.hex : APPLIANCES[p.appliance!.kind].color
+          const name = p.label
           const fits = name.length * fs * 0.42 < Math.min(p.dims.width, p.dims.depth * 2) * 0.95
           return (
             <g
@@ -198,16 +198,17 @@ export function PlanView({ project, placed, conflictIds, countertops, selectedId
               onPointerCancel={itemUp}
               style={{ cursor: editWalls ? undefined : 'grab' }}
             >
-              <title>{`${name} ${formatMm(p.module.width)}×${formatMm(p.module.height)}×${formatMm(p.module.depth)}`}</title>
+              <title>{`${name} ${formatMm(p.dims.width)}×${formatMm(p.dims.height)}×${formatMm(p.module?.depth ?? p.dims.depth)}`}</title>
               <polygon
                 points={pts(p.corners)}
-                fill={door.hex}
+                fill={tier === 'counter' ? 'transparent' : fill}
                 fillOpacity={tier === 'upper' ? 0.35 : 0.9}
                 stroke={bad ? 'var(--cut)' : sel ? 'var(--focus)' : 'var(--ink)'}
                 strokeWidth={stroke * (sel || bad ? 3 : 1.2)}
                 strokeDasharray={tier === 'upper' ? `${stroke * 5} ${stroke * 3}` : undefined}
               />
-              <line x1={p.corners[2].x} y1={p.corners[2].y} x2={p.corners[3].x} y2={p.corners[3].y} stroke="var(--ink)" strokeWidth={stroke * 3} />
+              {tier !== 'counter' && <line x1={p.corners[2].x} y1={p.corners[2].y} x2={p.corners[3].x} y2={p.corners[3].y} stroke="var(--ink)" strokeWidth={stroke * 3} />}
+              {p.appliance && <ApplianceSymbol p={p} stroke={stroke} />}
               {fits && (
                 <text x={c.x} y={c.y} fontSize={fs * 0.75} textAnchor="middle" dominantBaseline="central" fill="var(--ink)" stroke="var(--panel)" strokeWidth={fs * 0.12} paintOrder="stroke" fontWeight={600} pointerEvents="none">
                   {name}
@@ -269,8 +270,68 @@ export function PlanView({ project, placed, conflictIds, countertops, selectedId
   )
 }
 
-/** Çizim sırası: alttakiler önce, üst dolaplar en üstte (kesikli). */
-const order = (p: Placed) => {
-  const t = tierOf(p.module, p.placement)
-  return t === 'base' ? 0 : t === 'tall' ? 1 : 2
+/** Çizim sırası: alttakiler önce, tezgah üstü cihazlar onların üstünde, üst dolaplar en üstte (kesikli). */
+const ORDER = { base: 0, tall: 1, counter: 2, upper: 3 } as const
+const order = (p: Placed) => ORDER[p.tier]
+
+/** Cihazın plan simgesi: ocak gözleri, eviye teknesi, çamaşır makinesi kapağı. */
+function ApplianceSymbol({ p, stroke }: { p: Placed; stroke: number }) {
+  const a = p.appliance!
+  const { origin, d, f } = frameOf(p.placement)
+  const W = p.dims.width
+  const D = p.dims.depth
+  // x soldan, w arkadan (duvardan) öne
+  const at = (x: number, w: number) => add(origin, add(mul(d, x), mul(f, w)))
+  const common = { fill: 'none', stroke: 'var(--ink)', strokeWidth: stroke * 1.2, pointerEvents: 'none' as const }
+  const w0 = COUNTER_INSET.back
+  const w1 = D - COUNTER_INSET.front
+  switch (a.kind) {
+    case 'cooktop':
+    case 'cooker': {
+      const [b0, b1] = a.kind === 'cooktop' ? [w0, w1] : [0, D]
+      const r = Math.min(W, b1 - b0) * 0.16
+      return (
+        <g>
+          {a.kind === 'cooktop' && <polygon points={pts([at(0, b0), at(W, b0), at(W, b1), at(0, b1)])} {...common} fill="#1d1f21" fillOpacity={0.85} />}
+          {[0.28, 0.72].flatMap((x) =>
+            [0.3, 0.7].map((w) => {
+              const c = at(W * x, b0 + (b1 - b0) * w)
+              return <circle key={`${x}${w}`} cx={c.x} cy={c.y} r={r} {...common} stroke={a.kind === 'cooktop' ? '#c9cbcd' : 'var(--ink)'} />
+            }),
+          )}
+        </g>
+      )
+    }
+    case 'sink': {
+      const bowl = [at(40, w0 + 40), at(W * 0.62, w0 + 40), at(W * 0.62, w1 - 40), at(40, w1 - 40)]
+      const tap = at(W * 0.62 - 35, w0 + 20)
+      return (
+        <g>
+          <polygon points={pts([at(0, w0), at(W, w0), at(W, w1), at(0, w1)])} {...common} fill="#b9bec2" fillOpacity={0.9} />
+          <polygon points={pts(bowl)} {...common} fill="#e9ecee" />
+          {[0.7, 0.78, 0.86, 0.94].map((x) => {
+            const q0 = at(W * x, w0 + 60)
+            const q1 = at(W * x, w1 - 60)
+            return <line key={x} x1={q0.x} y1={q0.y} x2={q1.x} y2={q1.y} {...common} strokeWidth={stroke * 0.8} />
+          })}
+          <circle cx={tap.x} cy={tap.y} r={25} {...common} fill="var(--ink)" />
+        </g>
+      )
+    }
+    case 'washer': {
+      const c = at(W / 2, D / 2)
+      return <circle cx={c.x} cy={c.y} r={Math.min(W, D) * 0.32} {...common} />
+    }
+    case 'fridge': {
+      const q = [at(0, 0), at(W, D), at(W, 0), at(0, D)]
+      return (
+        <g>
+          <line x1={q[0].x} y1={q[0].y} x2={q[1].x} y2={q[1].y} {...common} strokeWidth={stroke * 0.8} />
+          <line x1={q[2].x} y1={q[2].y} x2={q[3].x} y2={q[3].y} {...common} strokeWidth={stroke * 0.8} />
+        </g>
+      )
+    }
+    default:
+      return null
+  }
 }

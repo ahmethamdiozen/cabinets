@@ -71,3 +71,10 @@ Her aşama ayrı commit (Türkçe mesaj, mevcut stil).
 - `npm test`: yeni domain testleri — örn. 4 duvar 3000/2500 sağa 90 → kapanış farkı 0; yanlış ölçüde fark doğru; köşe sürükleme → uzunluk/dönüş; 600’lük dolabı duvara 100 mm yakın bırak → sırtı duvarda, açı eşit, komşuya yapışık; alt + üst dolap aynı plan yerinde ama farklı yükseklikte → çakışma yok; pencereye denk gelen üst dolap → uyarı; 3 alt dolap + 35 mm boşluk → dolgu 35, tezgah uzunluğu doğru; L köşe tezgah kısaltma; `doorRects` alanları `doorParts` ile tutarlı; eski (layout’suz) proje dosyası içe aktarılır.
 - `npm run build` + `npm run lint` temiz.
 - `npm run dev` + tarayıcıda (Chrome aracı): proje aç → Yerleşim → L mutfak duvarları gir → modülleri yerleştir, sürükle, yapışmayı ve kırmızı çakışmayı gör → Duvarlar sekmesinde ölçüler → 3D’de döndür, PNG kaydet; telefon genişliğinde (390 px) sürükleme ve yakınlaştırma; sayfa yenilenince yerleşim korunuyor; JSON dışa/içe aktarmada yerleşim taşınıyor.
+
+## Ek: cihazlar, dolgu parçaları, geri al (2026-11-29)
+- `Layout.appliances?: Appliance[]` (`kind`: fridge, dishwasher, washer, cooker, cooktop, sink, hood; konum + en/derinlik/yükseklik). Katalog `layout/appliances.ts`. Katman (`tier`): buzdolabı boy, bulaşık/çamaşır/fırın alt, ocak/eviye tezgah üstü (`counter`), davlumbaz üst.
+- `placedCabinets` dolap ve cihazları ortak `Placed` olarak döndürür (`label`, `tier`, `underCounter`). Tezgah yalnız `underCounter` olanların üstünden geçer (bulaşık/çamaşır evet, solo fırın hayır). Ocak/eviye sıraları bölmez, altlarında tezgah yoksa uyarı verilir.
+- Boy dolabı/buzdolabı yanındaki aralık alt ve üst sırada iki kez değil, bir kez ve boyunca sayılır.
+- `Layout.fillers?: { toParts, materialId }`: açıksa `fillerParts` dolguları (≥ 5 mm) “Yerleşim – Dolgu” parçası olarak parça listesine ve kesim planına ekler. Tezgahlar parça listesinde ayrı tablo (sipariş için).
+- Geri al / yinele: `useLayoutHistory`, yerleşim yazımları yığına girer (60 adım), aynı sayı kutusuna art arda yazım tek adım; Ctrl/⌘+Z, Ctrl/⌘+Shift+Z, Ctrl+Y. Geçmiş sayfada tutulur, kalıcı değildir.

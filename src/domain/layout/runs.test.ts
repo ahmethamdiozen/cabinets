@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { placedCabinets } from './placement'
 import { tierOf, wallRuns } from './runs'
+import { newAppliance } from './appliances'
 import { mod, pl, project } from './testUtils'
 
 const runs = (p: ReturnType<typeof project>) => wallRuns(p.layout!, placedCabinets(p))
@@ -67,4 +68,50 @@ describe('dolgu ve tezgah', () => {
     expect(tierOf(c, pl(c, 0, 0, 0, { elevation: 1500 }))).toBe('upper')
     expect(tierOf(mod('custom', { height: 2000 }), pl(c, 0, 0))).toBe('tall')
   })
+})
+
+describe('cihazlarla sıra', () => {
+  test('bulaşık makinesinin üstünden tezgah geçer, solo fırın tezgahı böler, eviye sırayı bölmez', () => {
+    const a = mod('kitchenBase')
+    const b = mod('kitchenBase')
+    const c = mod('kitchenBase')
+    const p = project([a, b, c], [pl(a, 0, 0), pl(b, 1200, 0), pl(c, 2400, 0)])
+    p.layout!.appliances = [
+      newAppliance('dishwasher', p.layout!, { x: 600, y: 0, rotation: 0 }, 'dw'),
+      newAppliance('cooker', p.layout!, { x: 1800, y: 0, rotation: 0 }, 'ck'),
+      newAppliance('sink', p.layout!, { x: 0, y: 0, rotation: 0 }, 'sk'),
+    ]
+    const r = runs(p)
+    expect(r.countertops.map((t) => [t.u0, t.u1])).toEqual([
+      [0, 1800],
+      [2400, 3000],
+    ])
+    expect(r.gaps).toEqual([])
+  })
+})
+
+test('dolgular istenirse parça listesine ve kesime girer', async () => {
+  const { generateProjectParts } = await import('../generate')
+  const ms = [mod('kitchenBase'), mod('kitchenBase')]
+  const p = project(ms, [pl(ms[0], 0, 0), pl(ms[1], 635, 0), pl(ms[1], 1300, 0, 0, { instance: 1 })])
+  p.modules[1] = { ...ms[1], quantity: 2 }
+  const before = generateProjectParts(p).parts.length
+  p.layout!.fillers = { toParts: true, materialId: 'kapak' }
+  const fillers = generateProjectParts(p).parts.filter((x) => x.name === 'Dolgu')
+  expect(generateProjectParts(p).parts.length).toBe(before + 2)
+  expect(fillers.map((f) => [f.length, f.width, f.materialId, f.note])).toEqual([
+    [720, 35, 'kapak', 'Duvar 1, alt sıra'],
+    [720, 65, 'kapak', 'Duvar 1, alt sıra'],
+  ])
+})
+
+test('boy dolabının yanındaki dolgu iki sırada değil, bir kez ve boyunca sayılır', () => {
+  const base = mod('kitchenBase', { width: 600 })
+  const up = mod('kitchenWall', { width: 600 })
+  const tall = mod('tall', { width: 565, height: 2100 })
+  const p = project([base, up, tall], [pl(base, 0, 0), pl(up, 0, 0), pl(tall, 2400, 0)])
+  const { gaps } = wallRuns(p.layout!, placedCabinets(p))
+  const end = gaps.filter((g) => g.u0 === 2965)
+  expect(end).toHaveLength(1)
+  expect(end[0]).toMatchObject({ width: 35, kind: 'filler', y0: 0, y1: 2100 })
 })

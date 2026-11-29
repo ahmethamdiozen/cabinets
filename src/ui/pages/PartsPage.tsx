@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { aggregateParts, type PartRow } from '../../domain/aggregate'
 import { generateProjectParts } from '../../domain/generate'
+import { colorOf } from '../../domain/layout/colors'
+import { layoutRuns } from '../../domain/layout/parts'
 import { formatMm } from '../../domain/number'
 import type { Project } from '../../domain/types'
 import { Dim } from '../components/NumberInput'
@@ -51,6 +53,7 @@ export function groupByMaterial(rows: PartRow[]): Map<string, PartRow[]> {
 export function PartsPage({ project }: { project: Project }) {
   const { rows, errors } = useProjectRows(project)
   const groups = groupByMaterial(rows)
+  const countertops = useMemo(() => layoutRuns(project).countertops, [project])
 
   return (
     <>
@@ -109,6 +112,36 @@ export function PartsPage({ project }: { project: Project }) {
           </section>
         )
       })}
+      {countertops.length > 0 && project.layout && (
+        <section className="section">
+          <h2>Tezgah ({colorOf(project.layout.countertop.color).name})</h2>
+          <p className="muted">
+            Plakadan kesilmez; bu ölçülerle sipariş edilir. Kalınlık {formatMm(project.layout.countertop.thickness)} mm, önden taşma dahil. Ölçüler yerleşimden gelir.
+          </p>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Boy × derinlik</th>
+                  <th>Nerede</th>
+                </tr>
+              </thead>
+              <tbody>
+                {countertops.map((c, i) => (
+                  <tr key={i}>
+                    <td>
+                      <Dim a={c.length} b={c.depth} />
+                    </td>
+                    <td className="muted">
+                      Duvar {c.wallIndex + 1}, {formatMm(c.u0)}–{formatMm(c.u1)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </>
   )
 }

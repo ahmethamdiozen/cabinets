@@ -37,6 +37,8 @@ const validOpening = (o: unknown) => isObj(o) && strs(o, ['id']) && oneOf(o.kind
 const validWall = (w: unknown) =>
   isObj(w) && strs(w, ['id']) && nums(w, ['length', 'turn', 'thickness']) && Array.isArray(w.openings) && w.openings.every(validOpening)
 const validPlacement = (p: unknown) => isObj(p) && strs(p, ['id', 'moduleId']) && nums(p, ['instance', 'x', 'y', 'rotation', 'elevation'])
+const APPLIANCE_KINDS = ['fridge', 'dishwasher', 'washer', 'cooker', 'cooktop', 'sink', 'hood']
+const validAppliance = (a: unknown) => isObj(a) && strs(a, ['id']) && oneOf(a.kind, APPLIANCE_KINDS) && nums(a, ['x', 'y', 'rotation', 'elevation', 'width', 'depth', 'height'])
 
 function validLayout(l: unknown): l is Layout {
   return (
@@ -50,7 +52,9 @@ function validLayout(l: unknown): l is Layout {
     nums(l.countertop, ['thickness', 'overhang']) &&
     strs(l.countertop, ['color']) &&
     isObj(l.colors) &&
-    strs(l.colors, ['carcass', 'door'])
+    strs(l.colors, ['carcass', 'door']) &&
+    (l.appliances === undefined || (Array.isArray(l.appliances) && l.appliances.every(validAppliance))) &&
+    (l.fillers === undefined || (isObj(l.fillers) && typeof l.fillers.toParts === 'boolean' && strs(l.fillers, ['materialId'])))
   )
 }
 

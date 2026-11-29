@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import { DEFAULT_SETTINGS as s } from '../settings'
 import type { Wall } from '../types'
-import { attachedWall, cabinetDims, firstFreeSpot, footprint, instancesOf, livePlacements, placedCabinets, reanchor, snapPlacement } from './placement'
+import { newAppliance } from './appliances'
+import { attachedWall, cabinetDims, firstFreeSpot, footprint, instancesOf, livePlacements, placedCabinets, reanchor, removePose, snapPlacement, updatePose } from './placement'
 import { newWall, wallSegments } from './room'
 import { mod, pl, project } from './testUtils'
 
@@ -71,15 +72,48 @@ describe('adetler ve duvar değişimi', () => {
   test('duvar uzayınca sağ duvardaki dolap onunla gider', () => {
     const p = project([base], [pl(base, 3000, 1000, 90)])
     const walls = p.layout!.walls.map((w, i) => (i === 0 ? { ...w, length: 3200 } : i === 2 ? { ...w, length: 3200 } : w))
-    expect(reanchor(p, walls)[0]).toMatchObject({ x: 3200, y: 1000, rotation: 90 })
+    expect(reanchor(p, walls).placements[0]).toMatchObject({ x: 3200, y: 1000, rotation: 90 })
   })
   test('ilk boş yer: dolu yerin yanı', () => {
     const p = project([base, mod('kitchenBase')], [pl(base, 0, 0)])
-    expect(firstFreeSpot(p, p.modules[1], 0)).toMatchObject({ x: 600, y: 0, rotation: 0 })
+    expect(firstFreeSpot(p, cabinetDims(p.modules[1], s), 0, 820)).toMatchObject({ x: 600, y: 0, rotation: 0 })
   })
   test('üst dolap için alttaki dolap yer kaplamaz', () => {
     const wall = mod('kitchenWall')
     const p = project([base, wall], [pl(base, 0, 0)])
-    expect(firstFreeSpot(p, wall, 1450)).toMatchObject({ x: 0, y: 0 })
+    expect(firstFreeSpot(p, cabinetDims(wall, s), 1450, 700)).toMatchObject({ x: 0, y: 0 })
+  })
+})
+
+describe('cihazlar', () => {
+  test('cihazlar yerleşmiş öğeler arasında; aynı türden birden çoksa numaralı', () => {
+    const p = project([], [])
+    p.layout!.appliances = [
+      newAppliance('fridge', p.layout!, { x: 0, y: 0, rotation: 0 }, 'a'),
+      newAppliance('sink', p.layout!, { x: 600, y: 0, rotation: 0 }, 'b'),
+      newAppliance('sink', p.layout!, { x: 1400, y: 0, rotation: 0 }, 'c'),
+    ]
+    const placed = placedCabinets(p)
+    expect(placed.map((x) => [x.label, x.tier, x.placement.elevation])).toEqual([
+      ['Buzdolabı', 'tall', 0],
+      ['Eviye 1', 'counter', 860],
+      ['Eviye 2', 'counter', 860],
+    ])
+  })
+  test('updatePose / removePose doğru listeye uygulanır', () => {
+    const m = mod('kitchenBase')
+    const p = project([m], [pl(m, 0, 0, 0, { id: 'k' })])
+    p.layout!.appliances = [newAppliance('fridge', p.layout!, { x: 0, y: 0, rotation: 0 }, 'a')]
+    const l = updatePose(updatePose(p.layout!, 'a', { x: 900, width: 700 }), 'k', { x: 50, width: 1 })
+    expect(l.appliances![0]).toMatchObject({ x: 900, width: 700 })
+    expect(l.placements[0]).toMatchObject({ x: 50 })
+    expect(l.placements[0]).not.toHaveProperty('width')
+    expect(removePose(l, 'a').appliances).toEqual([])
+  })
+  test('duvar değişince yaslı cihaz da gider', () => {
+    const p = project([], [])
+    p.layout!.appliances = [newAppliance('fridge', p.layout!, { x: 3000, y: 1000, rotation: 90 }, 'a')]
+    const walls = p.layout!.walls.map((w, i) => (i === 0 || i === 2 ? { ...w, length: 3200 } : w))
+    expect(reanchor(p, walls).appliances![0]).toMatchObject({ x: 3200, y: 1000 })
   })
 })

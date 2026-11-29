@@ -3,6 +3,7 @@ import { insidePolygon } from './room'
 import { placedCabinets } from './placement'
 import { wallRuns } from './runs'
 import { buildScene } from './scene'
+import { newAppliance } from './appliances'
 import { mod, pl, project } from './testUtils'
 
 const scene = (p: ReturnType<typeof project>) => {
@@ -47,4 +48,16 @@ test('pencereli duvar dilimlenir: altı ve üstü dolu, boşluk yok', () => {
 
 test('yerleşimi olmayan proje boş sahne verir', () => {
   expect(buildScene({ ...project([], []), layout: undefined }, [], [])).toEqual([])
+})
+
+test('eviye altındaki tezgahın üstüne oturur; her cihaz türü çizilir', () => {
+  const a = mod('kitchenBase')
+  const p = project([a], [pl(a, 0, 0)])
+  p.layout!.countertop.thickness = 30
+  p.layout!.appliances = (['fridge', 'dishwasher', 'washer', 'cooker', 'cooktop', 'hood'] as const).map((k, i) => newAppliance(k, p.layout!, { x: 600 + i * 400, y: 1200, rotation: 0 }))
+  p.layout!.appliances.push(newAppliance('sink', p.layout!, { x: 0, y: 0, rotation: 0 }, 'sink'))
+  const s = scene(p).filter((x) => ['appliance', 'metal', 'glass'].includes(x.kind))
+  expect(s.length).toBeGreaterThan(15)
+  const sinkBase = Math.min(...scene(p).filter((x) => x.kind === 'metal' && x.poly.every((v) => v.y <= 600 && v.x <= 800)).map((x) => x.y0))
+  expect(sinkBase).toBe(850)
 })

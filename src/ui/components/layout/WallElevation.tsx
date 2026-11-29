@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { colorOf } from '../../../domain/layout/colors'
-import type { ElevationModel, ERect } from '../../../domain/layout/elevation'
+import type { ElevAppliance, ElevationModel, ERect } from '../../../domain/layout/elevation'
 import { formatMm } from '../../../domain/number'
 
 interface Props {
@@ -136,6 +136,9 @@ export function WallElevation({ model: e, fs, countertopColor, refWidth }: Props
       {e.countertops.map((c, i) => (
         <rect key={i} {...rect(c)} fill={tc.hex} stroke="var(--ink)" strokeWidth={sw} />
       ))}
+      {e.appliances.map((a) => (
+        <ApplianceFront key={a.id} a={a} Y={Y} sw={sw} fs={fs} />
+      ))}
       <line x1={0} y1={H} x2={e.length} y2={H} stroke="var(--ink)" strokeWidth={sw * 3} />
       <g fontFamily="var(--font-num)" fontWeight={700} fontSize={fs} textAnchor="middle" fill="var(--ink)">
         {e.chains
@@ -167,4 +170,94 @@ export function WallElevation({ model: e, fs, countertopColor, refWidth }: Props
       </g>
     </svg>
   )
+}
+
+/** Cihazın önden görünüşü: tanınır olacak kadar ayrıntı. */
+function ApplianceFront({ a, Y, sw, fs }: { a: ElevAppliance; Y: (y: number) => number; sw: number; fs: number }) {
+  const W = a.x1 - a.x0
+  const H = a.y1 - a.y0
+  const r = (x0: number, x1: number, y0: number, y1: number) => ({ x: a.x0 + x0, y: Y(a.y0 + y1), width: x1 - x0, height: y1 - y0 })
+  const line = { stroke: 'var(--ink)', strokeWidth: sw }
+  const steel = '#8b8f93'
+  const label = (
+    <text
+      x={a.x0 + W / 2}
+      y={Y(a.y0 + H * 0.5)}
+      fontSize={fs * 0.6}
+      textAnchor="middle"
+      dominantBaseline="central"
+      fill="var(--ink)"
+      stroke="var(--panel)"
+      strokeWidth={fs * 0.1}
+      paintOrder="stroke"
+      fontWeight={600}
+    >
+      {a.label.length * fs * 0.32 < W ? a.label : ''}
+    </text>
+  )
+  switch (a.kind) {
+    case 'fridge': {
+      const split = H * 0.36
+      return (
+        <g>
+          <rect {...r(0, W, 0, H)} fill={a.color} {...line} />
+          <line x1={a.x0} x2={a.x1} y1={Y(a.y0 + split)} y2={Y(a.y0 + split)} {...line} />
+          <rect {...r(W - 60, W - 45, split + 80, split + 480)} fill={steel} />
+          <rect {...r(W - 60, W - 45, split - 330, split - 80)} fill={steel} />
+          {label}
+        </g>
+      )
+    }
+    case 'dishwasher':
+    case 'washer':
+      return (
+        <g>
+          <rect {...r(0, W, 0, H)} fill={a.color} {...line} />
+          <rect {...r(0, W, H - 110, H)} fill={a.kind === 'washer' ? '#dfe2e4' : '#3a3e42'} {...line} />
+          {a.kind === 'washer' ? (
+            <circle cx={a.x0 + W / 2} cy={Y(a.y0 + H * 0.22 + 165)} r={165} fill="#4a5258" {...line} />
+          ) : (
+            <rect {...r(W / 2 - 150, W / 2 + 150, H - 150, H - 135)} fill={steel} />
+          )}
+          {a.kind === 'dishwasher' && label}
+        </g>
+      )
+    case 'cooker':
+      return (
+        <g>
+          <rect {...r(0, W, 0, H)} fill={a.color} {...line} />
+          <rect {...r(60, W - 60, H * 0.25, H * 0.68)} fill="#33383c" {...line} />
+          <rect {...r(70, W - 70, H * 0.72, H * 0.72 + 12)} fill={steel} />
+          <rect {...r(0, W, H - 6, H)} fill="#1d1f21" />
+        </g>
+      )
+    case 'hood':
+      return (
+        <g>
+          <polygon
+            points={[
+              [a.x0, Y(a.y0)],
+              [a.x1, Y(a.y0)],
+              [a.x0 + W * 0.7, Y(a.y0 + 120)],
+              [a.x0 + W * 0.3, Y(a.y0 + 120)],
+            ]
+              .map((q) => q.join(','))
+              .join(' ')}
+            fill={a.color}
+            {...line}
+          />
+          <rect {...r(W * 0.3, W * 0.7, 120, H)} fill={a.color} {...line} />
+        </g>
+      )
+    case 'sink':
+      // Önden yalnız batarya görünür.
+      return (
+        <g fill={steel}>
+          <rect {...r(W * 0.62 - 50, W * 0.62 - 20, 0, 300)} />
+          <rect {...r(W * 0.62 - 180, W * 0.62 - 20, 270, 300)} />
+        </g>
+      )
+    case 'cooktop':
+      return <rect {...r(0, W, 0, 6)} fill="#1d1f21" />
+  }
 }

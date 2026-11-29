@@ -14,7 +14,8 @@ const fromDir = (d: TurnDir, a: number) => (d === 'straight' ? 0 : d === 'right'
 
 interface Props {
   layout: Layout
-  setWalls(walls: Wall[]): void
+  /** mergeKey: sayı kutusundan gelen yazım (geri almada tek adım) */
+  setWalls(walls: Wall[], mergeKey?: string): void
   setLayout(patch: Partial<Layout>): void
 }
 
@@ -22,8 +23,9 @@ interface Props {
 export function RoomEditor({ layout, setWalls, setLayout }: Props) {
   const { walls } = layout
   const gap = closureGap(walls)
-  const setWall = (id: string, patch: Partial<Wall>) => setWalls(walls.map((w) => (w.id === id ? { ...w, ...patch } : w)))
-  const setOpening = (w: Wall, oid: string, patch: Partial<WallOpening>) => setWall(w.id, { openings: w.openings.map((o) => (o.id === oid ? { ...o, ...patch } : o)) })
+  const setWall = (id: string, patch: Partial<Wall>, key?: string) => setWalls(walls.map((w) => (w.id === id ? { ...w, ...patch } : w)), key)
+  const setOpening = (w: Wall, oid: string, patch: Partial<WallOpening>) =>
+    setWall(w.id, { openings: w.openings.map((o) => (o.id === oid ? { ...o, ...patch } : o)) }, `opening:${oid}:${Object.keys(patch).join()}`)
 
   return (
     <>
@@ -41,16 +43,16 @@ export function RoomEditor({ layout, setWalls, setLayout }: Props) {
             <li key={w.id} className="row wall-row">
               <strong className="wall-no">D{i + 1}</strong>
               <div className="grid grow">
-                <NumberInput label="Uzunluk" value={w.length} onChange={(length) => setWall(w.id, { length })} />
+                <NumberInput label="Uzunluk" value={w.length} onChange={(length) => setWall(w.id, { length }, `wall:${w.id}:length`)} />
                 {i > 0 && (
                   <>
                     <Select label="Köşede dönüş" value={dir} options={TURN_OPTIONS} onChange={(d) => setWall(w.id, { turn: fromDir(d, Math.abs(w.turn) || 90) })} />
                     {dir !== 'straight' && <NumberInput label="Açı" suffix="°" value={Math.abs(w.turn)} onChange={(a) => {
-                          if (a <= 180) setWall(w.id, { turn: fromDir(dir, a) })
+                          if (a <= 180) setWall(w.id, { turn: fromDir(dir, a) }, `wall:${w.id}:turn`)
                         }} />}
                   </>
                 )}
-                <NumberInput label="Duvar kalınlığı" value={w.thickness} onChange={(thickness) => setWall(w.id, { thickness })} />
+                <NumberInput label="Duvar kalınlığı" value={w.thickness} onChange={(thickness) => setWall(w.id, { thickness }, `wall:${w.id}:thickness`)} />
               </div>
               <div className="actions">
                 <button type="button" className="btn small" onClick={() => setWall(w.id, { openings: [...w.openings, newOpening('window', w)] })}>

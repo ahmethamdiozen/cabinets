@@ -2,15 +2,15 @@ import { doorRects } from '../doors'
 import type { Box3 } from '../geometry/box3'
 import { buildModuleGeometry, pieceBoxes } from '../modules/geometry'
 import { getMaterial } from '../settings'
-import type { Project, Settings } from '../types'
+import type { CabinetModule, Project, Settings } from '../types'
+import { APPLIANCES, COUNTER_INSET } from './appliances'
 import { colorOf, resolveColors } from './colors'
-import type { Placed } from './placement'
-import { cornerPoints, isClosed, wallOutlines, wallSegments } from './room'
-import type { Countertop } from './runs'
-import { tierOf } from './runs'
+import { centerOf, type Placed } from './placement'
+import { cornerPoints, insidePolygon, isClosed, wallOutlines, wallSegments } from './room'
+import { countertopPolygon, type Countertop } from './runs'
 import { add, dirOf, dot, mul, rightOf, sub, type Vec } from './vec'
 
-export type PrismKind = 'carcass' | 'door' | 'plinth' | 'handle' | 'countertop' | 'wall' | 'floor'
+export type PrismKind = 'carcass' | 'door' | 'plinth' | 'handle' | 'countertop' | 'wall' | 'floor' | 'appliance' | 'metal' | 'glass'
 
 /** Dik prizma: plandaki dışbükey çokgen (mm, x sağa, y aşağı) ve yerden y0..y1. */
 export interface Prism {
@@ -27,18 +27,92 @@ export interface Prism {
 const PLINTH_SETBACK = 50
 const HANDLE = { length: 140, size: 12, standoff: 25 }
 
+/** Dolap/cihaz koordinatındaki noktayı (x soldan, z önden arkaya) plana taşır. */
+function placePoint(p: Placed, x: number, z: number): Vec {
+  const d = dirOf(p.placement.rotation)
+  return add({ x: p.placement.x, y: p.placement.y }, add(mul(d, x), mul(rightOf(d), p.dims.carcassDepth - z)))
+}
+
 /** Dolap koordinatındaki kutuyu (x soldan, y gövde altından, z önden arkaya) plana taşır. */
 function placeBox(p: Placed, b: Box3, yBase: number): { poly: Vec[]; y0: number; y1: number } {
-  const o = { x: p.placement.x, y: p.placement.y }
-  const d = dirOf(p.placement.rotation)
-  const f = rightOf(d)
-  const back = p.dims.carcassDepth
-  const at = (x: number, z: number) => add(o, add(mul(d, x), mul(f, back - z)))
+  const at = (x: number, z: number) => placePoint(p, x, z)
   return { poly: [at(b.x0, b.z0), at(b.x1, b.z0), at(b.x1, b.z1), at(b.x0, b.z1)], y0: yBase + b.y0, y1: yBase + b.y1 }
 }
 
+/** Yatay daire (sekizgen yaklaşık): ocak gözü, fırın düğmesi gibi. */
+function placeDisc(p: Placed, cx: number, cz: number, r: number, y0: number, y1: number): { poly: Vec[]; y0: number; y1: number } {
+  const poly = Array.from({ length: 12 }, (_, i) => placePoint(p, cx + r * Math.cos((i * Math.PI) / 6), cz + r * Math.sin((i * Math.PI) / 6)))
+  return { poly, y0, y1 }
+}
+
+const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): Box3 => ({ x0, x1, y0, y1, z0, z1 })
+
+/** Cihazların basit ama tanınır modelleri. yBase: cihazın oturduğu yükseklik. */
+function appliancePrisms(p: Placed, yBase: number, roomHeight: number): Prism[] {
+  const a = p.appliance!
+  const color = APPLIANCES[a.kind].color
+  const W = a.width
+  const D = a.depth
+  const H = a.height
+  const out: Prism[] = []
+  const part = (b: Box3, kind: PrismKind, c = color) => out.push({ ...placeBox(p, b, yBase), kind, color: c })
+  const disc = (cx: number, cz: number, r: number, y0: number, y1: number, kind: PrismKind, c: string) => out.push({ ...placeDisc(p, cx, cz, r, yBase + y0, yBase + y1), kind, color: c })
+  const dark = '#3a3e42'
+  const steel = '#9aa0a5'
+  switch (a.kind) {
+    case 'fridge': {
+      part(box(0, W, 0, H, 0, D), 'appliance')
+      const split = H * 0.36
+      part(box(2, W - 2, split - 3, split + 3, -1, 1), 'metal', dark)
+      part(box(W - 60, W - 45, split + 80, split + 480, -30, 0), 'metal', steel)
+      part(box(W - 60, W - 45, split - 330, split - 80, -30, 0), 'metal', steel)
+      break
+    }
+    case 'dishwasher':
+    case 'washer': {
+      part(box(0, W, 0, H, 0, D), 'appliance')
+      part(box(0, W, H - 110, H, -2, 0), 'metal', a.kind === 'washer' ? '#dfe2e4' : dark)
+      if (a.kind === 'washer') part(box(W / 2 - 165, W / 2 + 165, H * 0.22, H * 0.22 + 330, -12, 0), 'glass', '#4a5258')
+      else part(box(W / 2 - 150, W / 2 + 150, H - 150, H - 135, -25, 0), 'metal', steel)
+      break
+    }
+    case 'cooker': {
+      part(box(0, W, 0, H - 6, 0, D), 'appliance')
+      part(box(0, W, H - 6, H, 0, D), 'glass', '#1d1f21')
+      part(box(60, W - 60, H * 0.25, H * 0.68, -8, 0), 'glass', '#33383c')
+      part(box(70, W - 70, H * 0.72, H * 0.72 + 12, -30, 0), 'metal', steel)
+      for (const [x, z] of [[0.3, 0.3], [0.7, 0.3], [0.3, 0.7], [0.7, 0.7]]) disc(W * x, D * z, 80, H, H + 8, 'metal', '#55595d')
+      break
+    }
+    case 'cooktop': {
+      const z0 = COUNTER_INSET.front
+      const z1 = D - COUNTER_INSET.back
+      part(box(0, W, 0, 6, z0, z1), 'glass')
+      const zs = [z0 + (z1 - z0) * 0.28, z0 + (z1 - z0) * 0.72]
+      for (const x of [W * 0.28, W * 0.72]) for (const z of zs) disc(x, z, Math.min(95, (z1 - z0) / 5), 6, 8, 'metal', '#5f6367')
+      break
+    }
+    case 'sink': {
+      const z0 = COUNTER_INSET.front
+      const z1 = D - COUNTER_INSET.back
+      part(box(0, W, 0, 4, z0, z1), 'metal')
+      part(box(40, W * 0.62, 4, 6, z0 + 40, z1 - 40), 'metal', '#7d8388')
+      part(box(W * 0.62 - 50, W * 0.62 - 20, 4, 300, z1 - 50, z1 - 20), 'metal', steel)
+      part(box(W * 0.62 - 50, W * 0.62 - 20, 270, 300, z1 - 200, z1 - 20), 'metal', steel)
+      break
+    }
+    case 'hood': {
+      part(box(0, W, 0, 120, 0, D), 'appliance')
+      const top = Math.max(H, roomHeight - p.placement.elevation)
+      part(box(W * 0.3, W * 0.7, 120, top, D * 0.55, D), 'appliance')
+      break
+    }
+  }
+  return out
+}
+
 function cabinetPrisms(p: Placed, s: Settings, layout: NonNullable<Project['layout']>): Prism[] {
-  const m = p.module
+  const m = p.module as CabinetModule
   const { carcass, door } = resolveColors(m, layout)
   const yBase = p.placement.elevation + m.plinthHeight
   const out: Prism[] = []
@@ -51,7 +125,7 @@ function cabinetPrisms(p: Placed, s: Settings, layout: NonNullable<Project['layo
       color: '#3e4246',
     })
   const tDoor = getMaterial(s, s.doorMaterialId).thickness
-  const tier = tierOf(m, p.placement)
+  const tier = p.tier
   for (const r of doorRects(m, s)) {
     const [z0, z1] = m.door.kind === 'sliding' ? (r.layer === 1 ? [0, tDoor] : [tDoor + 2, 2 * tDoor + 2]) : m.door.kind === 'inset' ? [0, tDoor] : [-tDoor, 0]
     out.push({ ...placeBox(p, { x0: r.x0, x1: r.x1, y0: r.y0, y1: r.y1, z0, z1 }, yBase), kind: 'door', color: door.hex, grain: door.grain })
@@ -117,12 +191,15 @@ function wallPrisms(layout: NonNullable<Project['layout']>): Prism[] {
 function countertopPrisms(layout: NonNullable<Project['layout']>, countertops: Countertop[]): Prism[] {
   const segs = wallSegments(layout.walls)
   const c = colorOf(layout.countertop.color)
-  return countertops.map((t) => {
-    const s = segs[t.wallIndex]
-    const a = add(s.a, mul(s.dir, t.u0))
-    const b = add(s.a, mul(s.dir, t.u1))
-    return { poly: [a, b, add(b, mul(s.normal, t.depth)), add(a, mul(s.normal, t.depth))], y0: t.bottom, y1: t.bottom + t.thickness, kind: 'countertop', color: c.hex, grain: c.grain }
-  })
+  return countertops.map((t) => ({ poly: countertopPolygon(segs[t.wallIndex], t), y0: t.bottom, y1: t.bottom + t.thickness, kind: 'countertop', color: c.hex, grain: c.grain }))
+}
+
+/** Tezgah üstü cihazın oturacağı yükseklik: altındaki tezgahın üst yüzü, yoksa kendi yüksekliği. */
+function counterTop(p: Placed, layout: NonNullable<Project['layout']>, countertops: Countertop[]): number {
+  const segs = wallSegments(layout.walls)
+  const c = centerOf(p.placement, p.dims)
+  const t = countertops.find((t) => insidePolygon(c, countertopPolygon(segs[t.wallIndex], t)))
+  return t ? t.bottom + t.thickness : p.placement.elevation
 }
 
 function floorPrism(layout: NonNullable<Project['layout']>, placed: Placed[]): Prism {
@@ -145,7 +222,11 @@ export function buildScene(project: Project, placed: Placed[], countertops: Coun
   return [
     floorPrism(layout, placed),
     ...wallPrisms(layout),
-    ...placed.flatMap((p) => cabinetPrisms(p, project.settings, layout)),
+    ...placed.flatMap((p) =>
+      p.appliance
+        ? appliancePrisms(p, p.tier === 'counter' ? counterTop(p, layout, countertops) : p.placement.elevation, layout.roomHeight)
+        : cabinetPrisms(p, project.settings, layout),
+    ),
     ...countertopPrisms(layout, countertops),
   ]
 }

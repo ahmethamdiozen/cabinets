@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest'
+import { newAppliance } from './appliances'
 import { findConflicts } from './conflicts'
+import { wallRuns } from './runs'
 import { placedCabinets } from './placement'
 import { mod, pl, project } from './testUtils'
 
@@ -38,4 +40,13 @@ test('duvar ucundan ve odadan taşma, tavana sığmama', () => {
 test('adetli modülde hangi adet olduğu yazılır', () => {
   const a = mod('kitchenBase', { name: 'A', quantity: 2 })
   expect(run(project([a], [pl(a, 0, 0), pl(a, 100, 0, 0, { instance: 1 })]))).toEqual(['A #1 ile A #2 üst üste biniyor'])
+})
+
+test('tezgah üstü cihaz: dolapla çakışmaz, tezgah yoksa uyarı', () => {
+  const a = mod('kitchenBase', { name: 'A' })
+  const p = project([a], [pl(a, 0, 0)])
+  p.layout!.appliances = [newAppliance('sink', p.layout!, { x: 0, y: 0, rotation: 0 }, 's'), newAppliance('cooktop', p.layout!, { x: 1500, y: 0, rotation: 0 }, 'c')]
+  const placed = placedCabinets(p)
+  const msgs = findConflicts(p.layout!, placed, wallRuns(p.layout!, placed).countertops).map((c) => c.message)
+  expect(msgs).toEqual(['Ankastre ocak bir tezgahın üstünde değil'])
 })

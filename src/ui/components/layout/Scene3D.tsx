@@ -180,10 +180,11 @@ export default function Scene3D({ prisms, fileName }: Props) {
     const edgeMat = new THREE.LineBasicMaterial({ color: '#2a2d30', transparent: true, opacity: 0.35 })
     for (const p of prisms) {
       const geo = prismGeometry(p)
+      const shiny = p.kind === 'handle' || p.kind === 'metal'
       const mat = new THREE.MeshStandardMaterial({
         color: p.color,
-        roughness: p.kind === 'handle' ? 0.35 : p.kind === 'countertop' ? 0.45 : 0.8,
-        metalness: p.kind === 'handle' ? 0.6 : 0,
+        roughness: shiny ? 0.35 : p.kind === 'glass' ? 0.15 : p.kind === 'countertop' || p.kind === 'appliance' ? 0.45 : 0.8,
+        metalness: shiny ? 0.6 : 0,
         map: p.grain ? c.grain : null,
       })
       const mesh = new THREE.Mesh(geo, mat)
@@ -191,7 +192,7 @@ export default function Scene3D({ prisms, fileName }: Props) {
       mesh.receiveShadow = true
       if (p.wall) mesh.userData.wall = p.wall
       c.group.add(mesh)
-      if (p.kind === 'door' || p.kind === 'carcass' || p.kind === 'countertop') {
+      if (p.kind === 'door' || p.kind === 'carcass' || p.kind === 'countertop' || p.kind === 'appliance') {
         const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), edgeMat.clone())
         c.group.add(edges)
       }

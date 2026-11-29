@@ -73,4 +73,9 @@ test('yerleşim dışa/içe aktarılır; olmayan modülün yerleşimi düşer; b
   const wrap = (p: unknown) => JSON.stringify({ app: 'dolap-hesap', schemaVersion: 1, project: p })
   expect(parseProjectFile(wrap({ ...withLayout, layout: { ...layout, walls: [{ id: 'w' }] } })).ok).toBe(false)
   expect(parseProjectFile(wrap({ ...withLayout, layout: { ...layout, placements: [{ id: 'x' }] } })).ok).toBe(false)
+  expect(parseProjectFile(wrap({ ...withLayout, layout: { ...layout, appliances: [{ id: 'a', kind: 'uzay gemisi' }] } })).ok).toBe(false)
+  const app = { id: 'a', kind: 'sink', x: 0, y: 0, rotation: 0, elevation: 860, width: 800, depth: 600, height: 10 }
+  const r2 = parseProjectFile(wrap({ ...withLayout, layout: { ...layout, appliances: [app], fillers: { toParts: true, materialId: 'kapak' } } }))
+  if (!r2.ok) throw new Error(r2.error)
+  expect(r2.project.layout?.appliances).toEqual([app])
 })

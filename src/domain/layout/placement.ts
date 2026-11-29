@@ -1,5 +1,6 @@
 import { getMaterial } from '../settings'
-import type { CabinetModule, Layout, Placement, Project, Settings } from '../types'
+import type { Appliance, CabinetModule, Layout, Placement, Project, Settings } from '../types'
+import { APPLIANCES, type Tier } from './appliances'
 import { wallSegments, type WallSegment } from './room'
 import { add, angleDiff, clean, deg, dirOf, dot, mul, normAngle, rightOf, sub, v, type Vec } from './vec'
 
@@ -57,8 +58,6 @@ export function originFromCenter(c: Vec, rotation: number, dims: Pick<CabinetDim
   return sub(sub(c, mul(d, dims.width / 2)), mul(rightOf(d), dims.depth / 2))
 }
 
-export const heightRange = (pl: Placement, m: CabinetModule): [number, number] => [pl.elevation, pl.elevation + m.height]
-
 export function defaultElevation(m: CabinetModule, layout: Layout): number {
   return m.kind === 'kitchenWall' ? layout.wallCabinetElevation : 0
 }
@@ -93,24 +92,78 @@ export function livePlacements(p: Project): Placement[] {
   })
 }
 
-/** Yerleşmiş dolap: modül, ölçüler ve plan köşeleriyle. */
-export interface Placed {
-  placement: Placement
-  module: CabinetModule
-  dims: CabinetDims
-  corners: Vec[]
+/** Planda yeri olan her şeyin ortak konumu (dolap yerleşimi ya da cihaz). */
+export interface Pose {
+  id: string
+  x: number
+  y: number
+  rotation: number
+  elevation: number
 }
 
-/** Plandaki ad: adetli modülde hangi adet olduğu da yazılır. */
-export const placedLabel = (p: Pick<Placed, 'module' | 'placement'>) => (p.module.quantity > 1 ? `${p.module.name} #${p.placement.instance + 1}` : p.module.name)
+/** Yerleşmiş öğe: dolap (module) ya da cihaz (appliance), ölçüleri ve plan köşeleriyle. */
+export interface Placed {
+  placement: Pose & { instance?: number }
+  module?: CabinetModule
+  appliance?: Appliance
+  dims: CabinetDims
+  corners: Vec[]
+  label: string
+  tier: Tier
+  /** Alt sırada üstünden tezgah geçer */
+  underCounter: boolean
+}
 
+/** Alt (tezgah altı), üst (asma) ya da boy (ikisini de keser). */
+export function tierOf(m: CabinetModule, pl: Pick<Placement, 'elevation'>): Exclude<Tier, 'counter'> {
+  switch (m.kind) {
+    case 'kitchenBase':
+      return 'base'
+    case 'kitchenWall':
+      return 'upper'
+    case 'tall':
+    case 'wardrobe':
+      return 'tall'
+    case 'custom':
+      return pl.elevation >= 1000 ? 'upper' : m.height <= 1000 ? 'base' : 'tall'
+  }
+}
+
+export const applianceDims = (a: Appliance): CabinetDims => ({ width: a.width, depth: a.depth, height: a.height, carcassDepth: a.depth, front: 0 })
+
+/** Projedeki bütün yerleşmiş dolaplar ve cihazlar. */
 export function placedCabinets(p: Project): Placed[] {
   const mods = new Map(p.modules.map((m) => [m.id, m]))
-  return livePlacements(p).map((placement) => {
+  const cabinets = livePlacements(p).map((placement): Placed => {
     const module = mods.get(placement.moduleId)!
     const dims = cabinetDims(module, p.settings)
-    return { placement, module, dims, corners: footprint(placement, dims) }
+    const tier = tierOf(module, placement)
+    const label = module.quantity > 1 ? `${module.name} #${placement.instance + 1}` : module.name
+    return { placement, module, dims, corners: footprint(placement, dims), label, tier, underCounter: tier === 'base' }
   })
+  const kinds = new Map<string, number>()
+  const appliances = (p.layout?.appliances ?? []).map((a): Placed => {
+    const spec = APPLIANCES[a.kind]
+    const dims = applianceDims(a)
+    const n = (kinds.get(a.kind) ?? 0) + 1
+    kinds.set(a.kind, n)
+    const many = (p.layout?.appliances ?? []).filter((x) => x.kind === a.kind).length > 1
+    return { placement: a, appliance: a, dims, corners: footprint(a, dims), label: many ? `${spec.label} ${n}` : spec.label, tier: spec.tier, underCounter: spec.underCounter }
+  })
+  return [...cabinets, ...appliances]
+}
+
+/** Yerleşimde bir öğenin konumunu değiştirir (dolap ya da cihaz listesinde hangisindeyse). */
+export function updatePose(l: Layout, id: string, patch: Partial<Pose> & Partial<Pick<Appliance, 'width' | 'depth' | 'height'>>): Layout {
+  if (l.placements.some((x) => x.id === id)) {
+    const { width: _w, depth: _d, height: _h, ...pose } = patch
+    return { ...l, placements: l.placements.map((x) => (x.id === id ? { ...x, ...pose } : x)) }
+  }
+  return { ...l, appliances: (l.appliances ?? []).map((x) => (x.id === id ? { ...x, ...patch } : x)) }
+}
+
+export function removePose(l: Layout, id: string): Layout {
+  return { ...l, placements: l.placements.filter((x) => x.id !== id), appliances: (l.appliances ?? []).filter((x) => x.id !== id) }
 }
 
 /** Duvar koordinatı: u duvar boyunca (başlangıçtan), w duvardan içeri. */
@@ -195,32 +248,34 @@ export function snapPlacement(c: Vec, rotation: number, dims: Pick<CabinetDims, 
   return { ...placeOnWall(seg, clean(u0), W), wallIndex: seg.index }
 }
 
-/** Duvarlar değişince yaslı dolapları aynı duvarda aynı yerde tutar. */
-export function reanchor(p: Project, newWalls: Layout['walls']): Placement[] {
+/** Duvarlar değişince yaslı dolapları ve cihazları aynı duvarda aynı yerde tutar. */
+export function reanchor(p: Project, newWalls: Layout['walls']): Pick<Layout, 'placements' | 'appliances'> {
   const layout = p.layout
-  if (!layout) return []
+  if (!layout) return { placements: [], appliances: [] }
   const oldSegs = wallSegments(layout.walls)
   const newSegs = wallSegments(newWalls)
-  const mods = new Map(p.modules.map((m) => [m.id, m]))
-  return layout.placements.map((pl) => {
-    const m = mods.get(pl.moduleId)
-    if (!m) return pl
-    const at = attachedWall(oldSegs, pl, m.width)
+  const move = <T extends Pose>(pose: T, width: number | undefined): T => {
+    if (width === undefined) return pose
+    const at = attachedWall(oldSegs, pose, width)
     const seg = at && newSegs.find((s) => s.wall.id === at.seg.wall.id)
-    return at && seg ? { ...pl, ...placeOnWall(seg, at.u0, m.width) } : pl
-  })
+    return at && seg ? { ...pose, ...placeOnWall(seg, at.u0, width) } : pose
+  }
+  const mods = new Map(p.modules.map((m) => [m.id, m]))
+  return {
+    placements: layout.placements.map((pl) => move(pl, mods.get(pl.moduleId)?.width)),
+    appliances: layout.appliances?.map((a) => move(a, a.width)),
+  }
 }
 
-/** Yerleşmemiş bir adet için başlangıç yeri: duvarlar boyunca ilk boş yer, yoksa oda ortası. */
-export function firstFreeSpot(p: Project, m: CabinetModule, elevation: number): SnapResult {
+/** Yeni öğe için başlangıç yeri: duvarlar boyunca aynı yükseklikteki ilk boş yer, yoksa oda ortası. */
+export function firstFreeSpot(p: Project, dims: Pick<CabinetDims, 'width' | 'depth'>, elevation: number, height: number): SnapResult {
   const layout = p.layout!
   const segs = wallSegments(layout.walls)
-  const dims = cabinetDims(m, p.settings)
   const others = placedCabinets(p)
   for (const seg of segs) {
     if (seg.length < dims.width) continue
     const taken = others
-      .filter((o) => o.placement.elevation < elevation + m.height && elevation < o.placement.elevation + o.module.height)
+      .filter((o) => o.placement.elevation < elevation + height && elevation < o.placement.elevation + o.dims.height)
       .map((o) => {
         const ws = o.corners.map((c) => toWall(seg, c))
         return { u0: Math.min(...ws.map((x) => x.u)), u1: Math.max(...ws.map((x) => x.u)), w0: Math.min(...ws.map((x) => x.w)), w1: Math.max(...ws.map((x) => x.w)) }

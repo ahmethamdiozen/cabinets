@@ -1,4 +1,5 @@
 import { doorParts } from './doors'
+import { fillerParts } from './layout/parts'
 import { carcassGeometry, carcassParts } from './modules/box'
 import { validateNotches } from './modules/notches'
 import { getMaterial } from './settings'
@@ -60,5 +61,7 @@ export function generateProjectParts(p: Project): {
     parts.push(...r.parts)
     for (const message of r.errors) errors.push({ moduleId: m.id, moduleName: m.name, message })
   }
+  // Yerleşimde istenmişse dolgu parçaları; hatalı modüller yerleşimde de sayılmasın diye sona eklenir.
+  parts.push(...fillerParts(p))
   return { parts, errors }
 }

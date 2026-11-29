@@ -57,7 +57,7 @@ export function ProjectPage() {
               <p className="note">Bu ayarlar yalnızca bu projeyi etkiler.</p>
               <SettingsForm
                 value={project.settings}
-                usedIds={project.modules.flatMap((m) => (m.extraParts ?? []).map((e) => e.materialId))}
+                usedIds={[...project.modules.flatMap((m) => (m.extraParts ?? []).map((e) => e.materialId)), ...(project.layout?.fillers?.toParts ? [project.layout.fillers.materialId] : [])]}
                 onChange={(fn) => update((p) => ({ ...p, settings: fn(p.settings) }))}
               />
             </>

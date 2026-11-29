@@ -156,6 +156,21 @@ export interface Placement {
   elevation: number
 }
 
+export type ApplianceKind = 'fridge' | 'dishwasher' | 'washer' | 'cooker' | 'cooktop' | 'sink' | 'hood'
+
+/** Odadaki cihaz (buzdolabı, eviye…): dolap gibi yerleşir, ölçüleri elle değişir. */
+export interface Appliance {
+  id: string
+  kind: ApplianceKind
+  x: number
+  y: number
+  rotation: number
+  elevation: number
+  width: number
+  depth: number
+  height: number
+}
+
 export interface Layout {
   roomHeight: number
   walls: Wall[]
@@ -163,6 +178,10 @@ export interface Layout {
   wallCabinetElevation: number
   countertop: { thickness: number; overhang: number; color: string }
   colors: { carcass: string; door: string }
+  /** Cihazlar (isteğe bağlı) */
+  appliances?: Appliance[]
+  /** Dolgular parça listesine ve kesim planına katılsın mı (isteğe bağlı) */
+  fillers?: { toParts: boolean; materialId: string }
 }
 
 export interface CutListRow {

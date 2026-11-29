@@ -1,29 +1,16 @@
-import type { CabinetModule, Layout, Placement } from '../types'
+import type { Layout } from '../types'
+import type { Tier } from './appliances'
 import { attachedWall, toWall, type Placed } from './placement'
 import { wallSegments, type WallSegment } from './room'
-import { clean } from './vec'
+import { add, clean, mul, type Vec } from './vec'
 
 /** Bu genişliğe kadar boşluk dolgu (pervaz) ile kapatılır; büyüğü cihaz/boş yer sayılır. */
 export const FILLER_MAX = 150
 const TOUCH = 0.5
 
-export type Tier = 'base' | 'upper' | 'tall'
 export type Row = 'base' | 'upper'
-
-/** Alt sıra (tezgah altı), üst sıra (asma) ya da boy (ikisini de keser). */
-export function tierOf(m: CabinetModule, pl: Placement): Tier {
-  switch (m.kind) {
-    case 'kitchenBase':
-      return 'base'
-    case 'kitchenWall':
-      return 'upper'
-    case 'tall':
-    case 'wardrobe':
-      return 'tall'
-    case 'custom':
-      return pl.elevation >= 1000 ? 'upper' : m.height <= 1000 ? 'base' : 'tall'
-  }
-}
+export type { Tier } from './appliances'
+export { tierOf } from './placement'
 
 export interface Gap {
   wallIndex: number
@@ -70,13 +57,14 @@ const span = (seg: WallSegment, p: Placed) => {
 
 const vOverlap = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) - Math.max(a0, b0) > TOUCH
 const top = (p: Placed) => p.placement.elevation + p.dims.height
-const carcassHeight = (p: Placed) => p.module.height - p.module.plinthHeight
+/** Dolgu boyu: dolapta ayak hariç gövde, cihazda kendi boyu. */
+const carcassHeight = (p: Placed) => (p.module ? p.module.height - p.module.plinthHeight : p.dims.height)
 
 /** Bir duvarın bir sırasında (alt/üst) duvar boyunca dizilen engeller. */
 function rowItems(seg: WallSegment, row: Row, placed: Placed[], own: Map<string, number>): { items: Item[]; primary: Placed[]; y0: number; y1: number } | null {
   const inRow = (t: Tier) => t === row || t === 'tall'
-  const mine = placed.filter((p) => own.get(p.placement.id) === seg.index && inRow(tierOf(p.module, p.placement)))
-  const primary = mine.filter((p) => tierOf(p.module, p.placement) === row)
+  const mine = placed.filter((p) => own.get(p.placement.id) === seg.index && inRow(p.tier))
+  const primary = mine.filter((p) => p.tier === row)
   if (primary.length === 0) return null
   const y0 = row === 'base' ? 0 : Math.min(...primary.map((p) => p.placement.elevation))
   const y1 = Math.max(...primary.map(top))
@@ -88,8 +76,9 @@ function rowItems(seg: WallSegment, row: Row, placed: Placed[], own: Map<string,
   }
   const items: Item[] = []
   for (const p of placed) {
-    if (!vOverlap(p.placement.elevation, top(p), y0, y1)) continue
-    const tier = tierOf(p.module, p.placement)
+    // Tezgah üstü cihazlar (ocak, eviye) sıraları bölmez.
+    if (p.tier === 'counter' || !vOverlap(p.placement.elevation, top(p), y0, y1)) continue
+    const tier = p.tier
     const s = span(seg, p)
     const isMine = mine.includes(p)
     if (!isMine && (s.w1 <= TOUCH || s.w0 >= band - TOUCH)) continue
@@ -111,7 +100,10 @@ function gapsOf(seg: WallSegment, row: Row, items: Item[], y0: number, y1: numbe
     const owns = [left, right].filter((x): x is Item => !!x && x.kind === 'own')
     if (owns.length === 0 || u1 - u0 <= TOUCH) return
     const width = clean(u1 - u0)
-    gaps.push({ wallIndex: seg.index, row, u0: clean(u0), u1: clean(u1), width, height: Math.max(...owns.map((o) => carcassHeight(o.placed!))), kind: width <= FILLER_MAX ? 'filler' : 'space', y0, y1 })
+    // Yalnız boy dolabı/buzdolabı yanındaki aralık iki sırada da çıkar; boyunca tek parça sayılır.
+    const tallOnly = owns.every((o) => o.tier === 'tall')
+    const band = tallOnly ? { y0: Math.min(...owns.map((o) => o.placed!.placement.elevation)), y1: Math.max(...owns.map((o) => top(o.placed!))) } : { y0, y1 }
+    gaps.push({ wallIndex: seg.index, row, u0: clean(u0), u1: clean(u1), width, height: Math.max(...owns.map((o) => carcassHeight(o.placed!))), kind: width <= FILLER_MAX ? 'filler' : 'space', ...band })
   }
   let cursor = 0
   let prev: Item | null = null
@@ -128,7 +120,7 @@ function gapsOf(seg: WallSegment, row: Row, items: Item[], y0: number, y1: numbe
 
 function countertopsOf(seg: WallSegment, items: Item[], layout: Layout): Countertop[] {
   const { overhang, thickness } = layout.countertop
-  const bases = items.filter((it) => it.kind === 'own' && it.tier === 'base')
+  const bases = items.filter((it) => it.kind === 'own' && it.tier === 'base' && it.placed!.underCounter)
   const runs: Item[][] = []
   for (const it of bases) {
     const run = runs[runs.length - 1]
@@ -143,7 +135,7 @@ function countertopsOf(seg: WallSegment, items: Item[], layout: Layout): Counter
     const others = items.filter((o) => !run.includes(o))
     const before = others.filter((o) => o.u1 <= r0 + TOUCH).sort((a, b) => b.u1 - a.u1)[0]
     const after = others.filter((o) => o.u0 >= r1 - TOUCH).sort((a, b) => a.u0 - b.u0)[0]
-    const cornerTop = (o: Item) => o.kind === 'foreign' && o.tier === 'base'
+    const cornerTop = (o: Item) => o.kind === 'foreign' && o.tier === 'base' && !!o.placed?.underCounter
     let u0 = r0
     if (r0 - (before?.u1 ?? 0) <= FILLER_MAX) u0 = !before ? 0 : cornerTop(before) ? Math.max(before.u1 + overhang, 0) : before.u1
     let u1 = r1
@@ -175,9 +167,17 @@ export function wallRuns(layout: Layout, placed: Placed[]): { gaps: Gap[]; count
     for (const row of ['base', 'upper'] as Row[]) {
       const r = rowItems(seg, row, placed, own)
       if (!r) continue
-      gaps.push(...gapsOf(seg, row, r.items, r.y0, r.y1))
+      const same = (a: Gap, b: Gap) => a.u0 === b.u0 && a.u1 === b.u1 && a.y0 === b.y0 && a.y1 === b.y1
+      gaps.push(...gapsOf(seg, row, r.items, r.y0, r.y1).filter((g) => !gaps.some((o) => o.wallIndex === seg.index && same(o, g))))
       if (row === 'base') countertops.push(...countertopsOf(seg, r.items, layout))
     }
   }
   return { gaps, countertops }
+}
+
+/** Tezgahın plandaki dörtgeni. */
+export function countertopPolygon(seg: WallSegment, c: Countertop): Vec[] {
+  const a = add(seg.a, mul(seg.dir, c.u0))
+  const b = add(seg.a, mul(seg.dir, c.u1))
+  return [a, b, add(b, mul(seg.normal, c.depth)), add(a, mul(seg.normal, c.depth))]
 }
