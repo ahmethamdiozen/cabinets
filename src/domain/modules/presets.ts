@@ -1,4 +1,5 @@
-import type { CabinetModule, ModuleKind } from '../types'
+import { FRONT_TEMPLATES } from '../fronts'
+import type { CabinetModule, FrontSection, ModuleKind } from '../types'
 
 export const MODULE_KIND_LABELS: Record<ModuleKind, string> = {
   kitchenBase: 'Alt dolap',
@@ -23,4 +24,24 @@ const PRESETS: Record<ModuleKind, Preset> = {
 export function createModule(kind: ModuleKind, n = 1): CabinetModule {
   const p = PRESETS[kind]
   return { ...p, door: { ...p.door }, id: crypto.randomUUID(), name: `${MODULE_KIND_LABELS[kind]} ${n}`, kind }
+}
+
+/** "Modül ekle" düğmeleri: türler ve hazır ön düzenli şablonlar. */
+export const MODULE_TEMPLATES: { key: string; label: string; kind: ModuleKind; fronts?: () => FrontSection[] | undefined }[] = [
+  { key: 'kitchenBase', label: 'Alt dolap', kind: 'kitchenBase' },
+  { key: 'drawerBase', label: 'Çekmeceli dolap', kind: 'kitchenBase', fronts: FRONT_TEMPLATES.find((t) => t.key === 'd3')!.make },
+  { key: 'ovenBase', label: 'Fırın dolabı', kind: 'kitchenBase', fronts: FRONT_TEMPLATES.find((t) => t.key === 'oven')!.make },
+  { key: 'kitchenWall', label: 'Üst dolap', kind: 'kitchenWall' },
+  { key: 'tall', label: 'Boy dolabı', kind: 'tall' },
+  { key: 'wardrobe', label: 'Gardırop', kind: 'wardrobe' },
+  { key: 'custom', label: 'Serbest kutu', kind: 'custom' },
+]
+
+/** Şablondan modül; ad şablon adı + sıra numarası. */
+export function createFromTemplate(key: string, existing: CabinetModule[]): CabinetModule {
+  const t = MODULE_TEMPLATES.find((x) => x.key === key) ?? MODULE_TEMPLATES[0]
+  const n = existing.filter((m) => m.name.startsWith(`${t.label} `)).length + 1
+  const m = { ...createModule(t.kind), name: `${t.label} ${n}` }
+  const fronts = t.fronts?.()
+  return fronts ? { ...m, fronts } : m
 }

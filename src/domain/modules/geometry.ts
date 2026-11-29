@@ -1,7 +1,8 @@
 import { intersectBox, range, type Axis, type Box3 } from '../geometry/box3'
 import { applyCut, notchText, rectMinus, type PanelPiece, type Rect2 } from '../geometry/panel'
+import { drawerBoxes, frontLayout, type DrawerBox } from '../fronts'
 import { round1 } from '../number'
-import { getMaterial } from '../settings'
+import { drawerSettings, getMaterial } from '../settings'
 import type { CabinetModule, Part, PartNotch, Settings } from '../types'
 import { carcassGeometry } from './box'
 import { notchBoxes } from './notches'
@@ -14,6 +15,8 @@ export interface SolidPart {
   box: Box3
   uAxis: Axis
   vAxis: Axis
+  /** Kertik kesmez (çekmece kutusu: kertik varsa çekmece kısaltılır, parça bölünmez) */
+  whole?: boolean
 }
 
 export interface GeoPart {
@@ -44,6 +47,8 @@ function carcassSolids(m: CabinetModule, s: Settings): { body: SolidPart[]; back
   const innerBottom = m.hasBottom ? T : 0
   const innerTop = Hc - (m.hasTop || m.topRails ? T : 0)
   const sidesFull = m.join === 'sidesFull'
+  const fl = frontLayout(m, s)
+  const layout = fl && fl.errors.length === 0 ? fl : null
   const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): Box3 => ({ x0, x1, y0, y1, z0, z1 })
   const body: SolidPart[] = []
   const add = (name: string, b: Box3, uAxis: Axis, vAxis: Axis, qualifier?: string) =>
@@ -58,8 +63,15 @@ function carcassSolids(m: CabinetModule, s: Settings): { body: SolidPart[]; back
   if (m.hasBottom) add('Taban', box(hx0, hx1, 0, T, 0, D), 'x', 'z')
   if (m.hasTop) add('Tavan', box(hx0, hx1, Hc - T, Hc, 0, D), 'x', 'z')
   if (m.topRails) {
-    add('Kuşak', box(T, W - T, Hc - T, Hc, 0, s.railWidth), 'x', 'z', 'ön')
+    // Üst katta fırın varsa ön kuşak konmaz: fırın tezgahın altına kadar çıkar.
+    if (!layout?.ovenOnTop) add('Kuşak', box(T, W - T, Hc - T, Hc, 0, s.railWidth), 'x', 'z', 'ön')
     add('Kuşak', box(T, W - T, Hc - T, Hc, D - s.railWidth, D), 'x', 'z', 'arka')
+  }
+  if (layout) {
+    const many = { 'Ara tabla': 0, 'Fırın tablası': 0 }
+    for (const p of layout.panels) many[p.name]++
+    const seen = { 'Ara tabla': 0, 'Fırın tablası': 0 }
+    for (const p of layout.panels) add(p.name, box(T, W - T, p.y0, p.y1, 0, D), 'x', 'z', many[p.name] > 1 ? `alttan ${++seen[p.name]}` : undefined)
   }
   const compW = (Wi - m.dividers * T) / (m.dividers + 1)
   for (let i = 0; i < m.dividers; i++) {
@@ -67,16 +79,64 @@ function carcassSolids(m: CabinetModule, s: Settings): { body: SolidPart[]; back
     add('Orta dikme', box(x0, x0 + T, innerBottom, innerTop, 0, D), 'y', 'z', `soldan ${i + 1}`)
   }
   const cl = s.shelfSideClearance / 2
-  for (let c = 0; c <= m.dividers; c++) {
-    const x0 = T + c * (compW + T)
-    for (let r = 1; r <= m.shelves; r++) {
-      const cy = innerBottom + ((innerTop - innerBottom) * r) / (m.shelves + 1)
-      const q = m.dividers > 0 ? `bölme ${c + 1}, alttan ${r}` : `alttan ${r}`
-      add('Raf', box(x0 + cl, x0 + compW - cl, cy - T / 2, cy + T / 2, s.shelfFrontSetback, D), 'x', 'z', q)
+  // Raflar: bölünmemiş önde bütün iç yükseklikte, katlı önde kapaklı/açık katın kendi boşluğunda.
+  const shelfBands = layout
+    ? layout.sections
+        .filter((sp) => (sp.section.kind === 'doors' || sp.section.kind === 'open') && (sp.section.shelves ?? 0) > 0)
+        .map((sp) => ({ y0: sp.iy0, y1: sp.iy1, n: sp.section.shelves ?? 0, tag: layout.sections.length > 1 ? `${sp.index + 1}. kat` : undefined }))
+    : [{ y0: innerBottom, y1: innerTop, n: m.shelves, tag: undefined }]
+  for (const band of shelfBands)
+    for (let c = 0; c <= m.dividers; c++) {
+      const x0 = T + c * (compW + T)
+      for (let r = 1; r <= band.n; r++) {
+        const cy = band.y0 + ((band.y1 - band.y0) * r) / (band.n + 1)
+        const q = [band.tag, m.dividers > 0 ? `bölme ${c + 1}` : undefined, `alttan ${r}`].filter(Boolean).join(', ')
+        add('Raf', box(x0 + cl, x0 + compW - cl, cy - T / 2, cy + T / 2, s.shelfFrontSetback, D), 'x', 'z', q)
+      }
     }
-  }
+  if (layout) for (const b of drawerBoxes(m, s, layout).boxes) body.push(...drawerSolids(b, T, s))
   const back: SolidPart = { name: 'Arkalık', materialId: s.backMaterialId, box: box(a, W - a, a, Hc - a, D, D + tb), uAxis: 'y', vAxis: 'x' }
   return { body, back }
+}
+
+/** Çekmece kutusunun kesilen parçaları; metal sistemde yanlar hazır geldiği için yalnız taban ve arka. */
+function drawerSolids(b: DrawerBox, T: number, s: Settings): SolidPart[] {
+  const d = drawerSettings(s)
+  const cm = s.carcassMaterialId
+  const q = `alttan ${b.no}`
+  const x0 = b.x0
+  const x1 = b.x0 + b.width
+  const y0 = b.y0
+  const y1 = b.y0 + b.height
+  const z0 = b.z0
+  const z1 = b.z0 + b.depth
+  const part = (name: string, box: Box3, uAxis: Axis, vAxis: Axis, materialId = cm): SolidPart => ({ name, qualifier: q, materialId, box, uAxis, vAxis, whole: true })
+  if (d.system === 'metal') {
+    const Wi = b.width
+    const bw = Wi - d.metalBottomWidth
+    const bd = b.rail - d.metalBottomDepth
+    const bx = x0 + (Wi - bw) / 2
+    const kw = Wi - d.metalBackWidth
+    const kx = x0 + (Wi - kw) / 2
+    return [
+      part('Çekmece tabanı', { x0: bx, x1: bx + bw, y0, y1: y0 + T, z0, z1: z0 + bd }, 'x', 'z'),
+      part('Çekmece arkası', { x0: kx, x1: kx + kw, y0: y0 + T, y1, z0: z0 + bd - T, z1: z0 + bd }, 'x', 'y'),
+    ]
+  }
+  const tb = getMaterial(s, s.backMaterialId).thickness
+  const g = d.grooveDepth
+  // Kanallı taban yanların ve ön/arkanın iç yüzünden kanal payı kadar içeri girer; çakma taban kutunun altına.
+  const bottom: Box3 =
+    d.bottom === 'groove'
+      ? { x0: x0 + T - g, x1: x1 - T + g, y0: y0 + 12, y1: y0 + 12 + tb, z0: z0 + T - g, z1: z1 - T + g }
+      : { x0, x1, y0: y0 - tb, y1: y0, z0, z1 }
+  return [
+    part('Çekmece yanı', { x0, x1: x0 + T, y0, y1, z0, z1 }, 'z', 'y'),
+    part('Çekmece yanı', { x0: x1 - T, x1, y0, y1, z0, z1 }, 'z', 'y'),
+    part('Çekmece iç önü', { x0: x0 + T, x1: x1 - T, y0, y1, z0, z1: z0 + T }, 'x', 'y'),
+    part('Çekmece arkası', { x0: x0 + T, x1: x1 - T, y0, y1, z0: z1 - T, z1 }, 'x', 'y'),
+    part('Çekmece tabanı', bottom, 'x', 'z', s.backMaterialId),
+  ]
 }
 
 export function buildModuleGeometry(m: CabinetModule, s: Settings): ModuleGeometry {
@@ -95,7 +155,7 @@ export function buildModuleGeometry(m: CabinetModule, s: Settings): ModuleGeomet
   const parts: GeoPart[] = body.map((solid) =>
     cutSolid(
       solid,
-      notches.flatMap(({ E }) => {
+      solid.whole ? [] : notches.flatMap(({ E }) => {
         const i = intersectBox(solid.box, E)
         return i ? [rectOf(i, solid.uAxis, solid.vAxis)] : []
       }),

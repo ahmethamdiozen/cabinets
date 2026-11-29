@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react'
-import { resolveDoorCount } from '../../domain/doors'
+import { frontRects } from '../../domain/doors'
 import { carcassGeometry } from '../../domain/modules/box'
 import { buildModuleGeometry } from '../../domain/modules/geometry'
 import { formatMm } from '../../domain/number'
@@ -47,7 +47,7 @@ export function CabinetViews({ module: m, settings: s }: { module: CabinetModule
   const pad = fs * 2.6
   const stroke = Math.max(W, H) / 450
   const { Hc } = carcassGeometry(m, s)
-  const doors = view === 'front' && m.door.kind !== 'none' ? resolveDoorCount(m, s) : 0
+  const fronts = view === 'front' ? frontRects(m, s) : []
 
   return (
     <div className="preview">
@@ -89,21 +89,40 @@ export function CabinetViews({ module: m, settings: s }: { module: CabinetModule
             </rect>
           ),
         )}
-        {doors > 0 &&
-          Array.from({ length: doors }, (_, i) => (
-            <rect
-              key={`d${i}`}
-              x={(i * m.width) / doors + fs * 0.15}
-              y={fs * 0.15}
-              width={m.width / doors - fs * 0.3}
-              height={Hc - fs * 0.3}
-              fill="none"
-              stroke="var(--ink)"
-              strokeDasharray={`${fs * 0.5} ${fs * 0.3}`}
-              strokeWidth={stroke * 1.5}
-              pointerEvents="none"
-            />
-          ))}
+        {fronts.map((r, i) =>
+          r.kind === 'oven' ? (
+            <g key={`f${i}`} pointerEvents="none">
+              <rect x={r.x0} y={Hc - r.y1} width={r.x1 - r.x0} height={r.y1 - r.y0} fill="#2b2f33" fillOpacity={0.55} stroke="var(--ink)" strokeWidth={stroke * 1.5} />
+              <text x={(r.x0 + r.x1) / 2} y={Hc - (r.y0 + r.y1) / 2} fontSize={fs} textAnchor="middle" dominantBaseline="central" fill="#fff" fontWeight={700}>
+                Fırın
+              </text>
+            </g>
+          ) : (
+            <g key={`f${i}`} pointerEvents="none">
+              <rect
+                x={r.x0}
+                y={Hc - r.y1}
+                width={r.x1 - r.x0}
+                height={r.y1 - r.y0}
+                fill="none"
+                stroke="var(--ink)"
+                strokeDasharray={`${fs * 0.5} ${fs * 0.3}`}
+                strokeWidth={stroke * 1.5}
+              />
+              {r.kind === 'drawer' && (
+                <line
+                  x1={(r.x0 + r.x1) / 2 - fs * 1.5}
+                  x2={(r.x0 + r.x1) / 2 + fs * 1.5}
+                  y1={Hc - r.y1 + Math.min(fs * 1.2, (r.y1 - r.y0) / 2)}
+                  y2={Hc - r.y1 + Math.min(fs * 1.2, (r.y1 - r.y0) / 2)}
+                  stroke="var(--ink)"
+                  strokeWidth={stroke * 4}
+                  strokeLinecap="round"
+                />
+              )}
+            </g>
+          ),
+        )}
         <g fontFamily="var(--font-num)" fontWeight={700} fontSize={fs} fill="var(--ink)" textAnchor="middle" pointerEvents="none">
           <text x={minX + W / 2} y={minY - fs * 0.7}>
             {formatMm(W)}

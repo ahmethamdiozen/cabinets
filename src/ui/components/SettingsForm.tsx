@@ -1,7 +1,8 @@
-import type { Material, Settings } from '../../domain/types'
+import { DRAWER_SYSTEM_LABELS, drawerDefaults, drawerSettings } from '../../domain/settings'
+import type { DrawerSettings, DrawerSystem, Material, Settings } from '../../domain/types'
 import { NumberInput, Select, TextInput } from './NumberInput'
 
-type NumKey = { [K in keyof Settings]: Settings[K] extends number ? K : never }[keyof Settings]
+type NumKey = { [K in keyof Settings]-?: Settings[K] extends number ? K : never }[keyof Settings]
 
 const FIELDS: { key: NumKey; label: string }[] = [
   { key: 'doorGap', label: 'Kapak boşluğu (toplam)' },
@@ -89,6 +90,47 @@ export function SettingsForm({ value, onChange, usedIds = [] }: { value: Setting
           ))}
         </div>
       </section>
+
+      <DrawerSection value={drawerSettings(value)} onChange={(patch) => onChange((s) => ({ ...s, drawer: { ...drawerSettings(s), ...patch } }))} />
     </div>
+  )
+}
+
+const SYSTEM_OPTIONS = (Object.keys(DRAWER_SYSTEM_LABELS) as DrawerSystem[]).map((k) => ({ value: k, label: DRAWER_SYSTEM_LABELS[k] }))
+const BOTTOM_OPTIONS: { value: DrawerSettings['bottom']; label: string }[] = [
+  { value: 'groove', label: 'Kanala gömme' },
+  { value: 'under', label: 'Alttan çakma' },
+]
+
+/** Çekmece kutusu ve ray payları; sistem değişince o sistemin tipik payları gelir. */
+function DrawerSection({ value: d, onChange }: { value: DrawerSettings; onChange(patch: Partial<DrawerSettings>): void }) {
+  const metal = d.system === 'metal'
+  return (
+    <section className="section">
+      <h2>Çekmece sistemi</h2>
+      <div className="grid wide">
+        <Select label="Sistem" value={d.system} options={SYSTEM_OPTIONS} onChange={(system) => onChange(drawerDefaults(system))} />
+        {!metal && <Select label="Çekmece tabanı" value={d.bottom} options={BOTTOM_OPTIONS} onChange={(bottom) => onChange({ bottom })} />}
+      </div>
+      <div className="grid wide" style={{ marginTop: 12 }}>
+        {!metal && <NumberInput label="Ray payı (her yanda)" value={d.sideClearance} onChange={(sideClearance) => onChange({ sideClearance })} />}
+        <NumberInput label="Kutu yüksekliği düşümü" value={d.heightClearance} onChange={(heightClearance) => onChange({ heightClearance })} />
+        {!metal && <NumberInput label="Kutu boyu = ray boyu −" value={d.depthDeduction} onChange={(depthDeduction) => onChange({ depthDeduction })} />}
+        {!metal && d.bottom === 'groove' && <NumberInput label="Taban kanal payı (her kenar)" value={d.grooveDepth} onChange={(grooveDepth) => onChange({ grooveDepth })} />}
+        {metal && (
+          <>
+            <NumberInput label="Taban eni = iç en −" value={d.metalBottomWidth} onChange={(metalBottomWidth) => onChange({ metalBottomWidth })} />
+            <NumberInput label="Taban boyu = ray boyu −" value={d.metalBottomDepth} onChange={(metalBottomDepth) => onChange({ metalBottomDepth })} />
+            <NumberInput label="Arka eni = iç en −" value={d.metalBackWidth} onChange={(metalBackWidth) => onChange({ metalBackWidth })} />
+          </>
+        )}
+      </div>
+      <p className="muted">
+        {metal
+          ? 'Metal yanlar hazır gelir; yalnız taban ve arka kesilir (gövde malzemesinden). Düşümleri marka kataloğundan alın.'
+          : 'Kutu: yanlar, iç ön ve arka gövde malzemesinden, taban arkalık malzemesinden. Kutu eni = gövde iç eni − 2 × ray payı. Kutu yüksekliği = çekmecenin iç boşluğu − düşüm.'}{' '}
+        Ray boyu derinliğe sığan en uzun standart boydur.
+      </p>
+    </section>
   )
 }

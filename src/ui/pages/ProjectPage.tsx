@@ -1,7 +1,8 @@
 import { NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { generateModuleParts } from '../../domain/generate'
-import { createModule, MODULE_KIND_LABELS } from '../../domain/modules/presets'
-import type { ModuleKind, Project } from '../../domain/types'
+import { frontSummary } from '../../domain/fronts'
+import { createFromTemplate, MODULE_KIND_LABELS, MODULE_TEMPLATES } from '../../domain/modules/presets'
+import type { Project } from '../../domain/types'
 import { exportProject } from '../../storage/io'
 import { Dim, TextInput } from '../components/NumberInput'
 import { SettingsForm } from '../components/SettingsForm'
@@ -86,9 +87,8 @@ function ModulesTab({ project }: { project: Project }) {
   const navigate = useNavigate()
   const { update } = useProject(project.id)
 
-  const add = async (kind: ModuleKind) => {
-    const n = project.modules.filter((m) => m.kind === kind).length + 1
-    const m = createModule(kind, n)
+  const add = async (key: string) => {
+    const m = createFromTemplate(key, project.modules)
     await update((p) => ({ ...p, modules: [...p.modules, m] }))
     navigate(`/p/${project.id}/m/${m.id}`)
   }
@@ -115,6 +115,7 @@ function ModulesTab({ project }: { project: Project }) {
                   </a>
                   <div className="muted">
                     {MODULE_KIND_LABELS[m.kind]}
+                    {frontSummary(m) ? `, ${frontSummary(m)}` : ''}
                     {m.quantity > 1 ? `, ${m.quantity} adet` : ''}
                   </div>
                   {errors.length > 0 && <div style={{ color: 'var(--cut)', fontWeight: 600 }}>{errors[0]}</div>}
@@ -158,9 +159,9 @@ function ModulesTab({ project }: { project: Project }) {
       <section className="section">
         <h2>Modül ekle</h2>
         <div className="actions">
-          {(Object.keys(MODULE_KIND_LABELS) as ModuleKind[]).map((k) => (
-            <button key={k} type="button" className="btn" onClick={() => void add(k)}>
-              {MODULE_KIND_LABELS[k]}
+          {MODULE_TEMPLATES.map((t) => (
+            <button key={t.key} type="button" className="btn" onClick={() => void add(t.key)}>
+              {t.label}
             </button>
           ))}
         </div>

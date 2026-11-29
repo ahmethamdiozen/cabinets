@@ -1,4 +1,4 @@
-import { doorRects } from '../doors'
+import { frontRects } from '../doors'
 import type { Box3 } from '../geometry/box3'
 import { buildModuleGeometry, pieceBoxes } from '../modules/geometry'
 import { getMaterial } from '../settings'
@@ -126,12 +126,21 @@ function cabinetPrisms(p: Placed, s: Settings, layout: NonNullable<Project['layo
     })
   const tDoor = getMaterial(s, s.doorMaterialId).thickness
   const tier = p.tier
-  for (const r of doorRects(m, s)) {
+  for (const r of frontRects(m, s)) {
     const [z0, z1] = m.door.kind === 'sliding' ? (r.layer === 1 ? [0, tDoor] : [tDoor + 2, 2 * tDoor + 2]) : m.door.kind === 'inset' ? [0, tDoor] : [-tDoor, 0]
-    out.push({ ...placeBox(p, { x0: r.x0, x1: r.x1, y0: r.y0, y1: r.y1, z0, z1 }, yBase), kind: 'door', color: door.hex, grain: door.grain })
-    // Kulp: üst dolapta kapağın altında, diğerlerinde üstünde.
-    const hy = tier === 'upper' ? r.y0 + 60 : r.y1 - 60
     const cx = (r.x0 + r.x1) / 2
+    if (r.kind === 'oven') {
+      // Ankastre fırın: koyu cam kapak, üstte kumanda şeridi, yatay kulp.
+      const H = r.y1 - r.y0
+      out.push({ ...placeBox(p, { x0: r.x0, x1: r.x1, y0: r.y0, y1: r.y1, z0, z1 }, yBase), kind: 'glass', color: '#2b2f33' })
+      out.push({ ...placeBox(p, { x0: r.x0, x1: r.x1, y0: r.y1 - H * 0.2, y1: r.y1 - H * 0.04, z0: z0 - 1, z1: z0 }, yBase), kind: 'metal', color: '#6b6f73' })
+      const hy = r.y1 - H * 0.25
+      out.push({ ...placeBox(p, { x0: r.x0 + 70, x1: r.x1 - 70, y0: hy - 8, y1: hy + 8, z0: z0 - 30, z1: z0 }, yBase), kind: 'handle', color: '#b9bdc1' })
+      continue
+    }
+    out.push({ ...placeBox(p, { x0: r.x0, x1: r.x1, y0: r.y0, y1: r.y1, z0, z1 }, yBase), kind: 'door', color: door.hex, grain: door.grain })
+    // Kulp: çekmecede önün üst kısmında; kapakta üst dolapta altta, diğerlerinde üstte.
+    const hy = r.kind === 'drawer' ? r.y1 - Math.min(40, (r.y1 - r.y0) / 2) : tier === 'upper' ? r.y0 + 60 : r.y1 - 60
     out.push({
       ...placeBox(p, { x0: cx - HANDLE.length / 2, x1: cx + HANDLE.length / 2, y0: hy - HANDLE.size / 2, y1: hy + HANDLE.size / 2, z0: z0 - HANDLE.standoff, z1: z0 }, yBase),
       kind: 'handle',

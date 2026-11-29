@@ -1,18 +1,15 @@
 import { useMemo } from 'react'
-import { aggregateParts, type PartRow } from '../../domain/aggregate'
-import { generateProjectParts } from '../../domain/generate'
+import type { PartRow } from '../../domain/aggregate'
 import { colorOf } from '../../domain/layout/colors'
 import { layoutRuns } from '../../domain/layout/parts'
 import { formatMm } from '../../domain/number'
 import type { Project } from '../../domain/types'
+import { Link } from 'react-router-dom'
+import { projectHardware } from '../../domain/hardware'
+import { HardwareTable } from '../components/HardwareTable'
+import { ModuleFilterSelect } from '../components/ModuleFilterSelect'
 import { Dim } from '../components/NumberInput'
-
-export function useProjectRows(project: Project) {
-  return useMemo(() => {
-    const { parts, errors } = generateProjectParts(project)
-    return { rows: aggregateParts(parts), errors }
-  }, [project])
-}
+import { useModuleFilter } from '../hooks/useModuleFilter'
 
 export function ModuleErrors({ errors }: { errors: { moduleName: string; message: string }[] }) {
   if (errors.length === 0) return null
@@ -51,9 +48,10 @@ export function groupByMaterial(rows: PartRow[]): Map<string, PartRow[]> {
 }
 
 export function PartsPage({ project }: { project: Project }) {
-  const { rows, errors } = useProjectRows(project)
+  const { module, choose, rows, errors, query } = useModuleFilter(project)
   const groups = groupByMaterial(rows)
-  const countertops = useMemo(() => layoutRuns(project).countertops, [project])
+  const countertops = useMemo(() => (module ? [] : layoutRuns(project).countertops), [project, module])
+  const hardware = useMemo(() => projectHardware(module ? [module] : project.modules, project.settings), [project, module])
 
   return (
     <>
@@ -63,9 +61,20 @@ export function PartsPage({ project }: { project: Project }) {
           Yazdır
         </button>
       </div>
+      <ModuleFilterSelect project={project} module={module} choose={choose} />
       <p className="muted">
         {project.name}
         {project.customer ? `, ${project.customer}` : ''}
+        {module && (
+          <>
+            {' '}
+            · <strong>{module.name}</strong>
+            {module.quantity > 1 ? ` (adetler ${module.quantity} dolap içindir)` : ''} ·{' '}
+            <Link className="no-print" to={`/p/${project.id}/kesim${query}`}>
+              Bu dolabın kesim planı
+            </Link>
+          </>
+        )}
       </p>
       <ModuleErrors errors={errors} />
       {rows.length === 0 && <p className="empty">Listelenecek parça yok. Önce modül ekleyin.</p>}
@@ -112,6 +121,13 @@ export function PartsPage({ project }: { project: Project }) {
           </section>
         )
       })}
+      {hardware.length > 0 && (
+        <section className="section">
+          <h2>Hırdavat</h2>
+          <p className="muted">Satın alma için; kesim planına girmez.</p>
+          <HardwareTable rows={hardware} showModules={!module} />
+        </section>
+      )}
       {countertops.length > 0 && project.layout && (
         <section className="section">
           <h2>Tezgah ({colorOf(project.layout.countertop.color).name})</h2>

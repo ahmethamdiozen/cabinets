@@ -20,6 +20,29 @@ export interface Material {
   grained: boolean
 }
 
+/** Çekmece kutusu ve ray sistemi */
+export type DrawerSystem = 'undermount' | 'telescopic' | 'metal'
+
+export interface DrawerSettings {
+  system: DrawerSystem
+  /** Sunta kutu: kutu ile gövde yanı arasında, her yanda ray payı */
+  sideClearance: number
+  /** Kutu yüksekliği = çekmecenin iç boşluğu − bu */
+  heightClearance: number
+  /** Kutu derinliği = ray boyu − bu */
+  depthDeduction: number
+  /** Sunta kutu tabanı: kanala gömme ya da alttan çakma */
+  bottom: 'groove' | 'under'
+  /** Kanala gömmede tabanın her kenarda kanala giren payı */
+  grooveDepth: number
+  /** Metal sistem: taban eni = gövde iç eni − bu */
+  metalBottomWidth: number
+  /** Metal sistem: taban boyu = ray boyu − bu */
+  metalBottomDepth: number
+  /** Metal sistem: arka eni = gövde iç eni − bu */
+  metalBackWidth: number
+}
+
 export interface Settings {
   materials: Material[]
   carcassMaterialId: string
@@ -36,6 +59,20 @@ export interface Settings {
   slidingHeightDeduction: number
   kerf: number
   sheetTrim: number
+  /** Çekmece sistemi (isteğe bağlı; yoksa varsayılan gizli ray) */
+  drawer?: DrawerSettings
+}
+
+/** Ön yüzün bir katı: kapak(lar), çekmece, ankastre fırın boşluğu ya da açık raf. */
+export type FrontKind = 'doors' | 'drawer' | 'oven' | 'open'
+
+export interface FrontSection {
+  id: string
+  kind: FrontKind
+  /** Ön yüz (kapak / çekmece önü / fırın) yüksekliği; boşsa otomatik, kalan yeri paylaşır */
+  height?: number
+  /** Kapaklı ve açık katta ayarlı raf sayısı */
+  shelves?: number
 }
 
 export interface CabinetModule {
@@ -54,6 +91,8 @@ export interface CabinetModule {
   hasBottom: boolean
   topRails: boolean
   door: DoorConfig
+  /** Ön yüz katları, alttan üste. Yoksa önün tamamı tek kat (kapak ayarına göre). */
+  fronts?: FrontSection[]
   /** Arkadan giren kolon/kiriş/boru boşlukları (isteğe bağlı) */
   notches?: Notch[]
   /** Elle eklenen parçalar (isteğe bağlı) */

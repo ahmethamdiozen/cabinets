@@ -25,7 +25,7 @@ test('alt + üst dolap, dolgu ve tezgah duvar görünüşünde', () => {
     [0, 600, 1450, 2150, 1450],
   ])
   // Tam bini kapak: gövde altından 1,5 mm yukarıda, 717 boy.
-  expect(e.cabinets[0].doors).toEqual([{ x0: 1.5, x1: 598.5, y0: 101.5, y1: 818.5 }])
+  expect(e.cabinets[0].doors).toEqual([{ kind: 'door', x0: 1.5, x1: 598.5, y0: 101.5, y1: 818.5 }])
   expect(e.fillers).toEqual([{ x0: 600, x1: 630, y0: 0, y1: 820, width: 30 }])
   expect(e.countertops).toEqual([{ x0: 0, x1: 1230, y0: 820, y1: 860 }])
   expect(e.chains).toEqual([

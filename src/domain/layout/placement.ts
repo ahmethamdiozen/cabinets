@@ -299,7 +299,7 @@ export function firstFreeSpot(p: Project, dims: Pick<CabinetDims, 'width' | 'dep
 const COOKING: Appliance['kind'][] = ['cooktop', 'cooker']
 
 /**
- * Yeni cihazın ilk yeri. Davlumbaz, üstünde henüz davlumbaz olmayan bir ocağın tam üstüne
+ * Yeni cihazın ilk yeri. Ankastre ocak fırın dolabının üstüne gelir. Davlumbaz, üstünde henüz davlumbaz olmayan bir ocağın tam üstüne
  * ortalanır (aynı duvar, duvar uçlarına taşmadan); ocak yoksa ilk boş yer.
  */
 export function applianceSpot(p: Project, a: Appliance): SnapResult {
@@ -321,6 +321,25 @@ export function applianceSpot(p: Project, a: Appliance): SnapResult {
     if (free && free.seg.length >= dims.width) {
       const mid = (free.u0 + free.u1) / 2
       const u0 = Math.min(Math.max(0, mid - dims.width / 2), free.seg.length - dims.width)
+      return { ...placeOnWall(free.seg, clean(u0), dims.width), wallIndex: free.seg.index }
+    }
+  }
+  if (a.kind === 'cooktop') {
+    // Ankastre ocak, üstünde henüz ocak olmayan fırın dolabının üstüne ortalanır.
+    const segs = wallSegments(p.layout!.walls)
+    const placed = placedCabinets(p)
+    const onWall = (x: Placed) => {
+      const at = attachedWall(segs, x.placement, x.dims.width)
+      return at ? { x, ...at } : null
+    }
+    const tops = placed.filter((x) => x.appliance?.kind === 'cooktop').map(onWall).filter((x) => !!x)
+    const ovens = placed
+      .filter((x) => x.module?.fronts?.some((f) => f.kind === 'oven'))
+      .map(onWall)
+      .filter((x) => !!x)
+    const free = ovens.find((o) => !tops.some((t) => t.seg.index === o.seg.index && t.u0 < o.u1 - 0.5 && o.u0 < t.u1 - 0.5))
+    if (free && free.seg.length >= dims.width) {
+      const u0 = Math.min(Math.max(0, (free.u0 + free.u1) / 2 - dims.width / 2), free.seg.length - dims.width)
       return { ...placeOnWall(free.seg, clean(u0), dims.width), wallIndex: free.seg.index }
     }
   }

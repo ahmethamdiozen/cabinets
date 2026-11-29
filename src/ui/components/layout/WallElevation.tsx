@@ -102,20 +102,28 @@ export function WallElevation({ model: e, fs, countertopColor, refWidth }: Props
             {c.parts.map((r, i) => (
               <rect key={i} {...rect(r)} fill={c.carcass.hex} stroke="var(--ink-soft)" strokeWidth={sw * 0.8} />
             ))}
-            {c.doors.map((d, i) => (
-              <g key={i}>
-                <rect {...rect(d)} fill={c.door.hex} stroke="var(--ink)" strokeWidth={sw} />
-                <line
-                  x1={(d.x0 + d.x1) / 2 - HANDLE / 2}
-                  x2={(d.x0 + d.x1) / 2 + HANDLE / 2}
-                  y1={Y(Math.min(Math.max(handleY, d.y0 + fs), d.y1 - fs))}
-                  y2={Y(Math.min(Math.max(handleY, d.y0 + fs), d.y1 - fs))}
-                  stroke="#8b8f93"
-                  strokeWidth={sw * 4}
-                  strokeLinecap="round"
-                />
-              </g>
-            ))}
+            {c.doors.map((d, i) => {
+              const cx = (d.x0 + d.x1) / 2
+              if (d.kind === 'oven') {
+                const H = d.y1 - d.y0
+                return (
+                  <g key={i}>
+                    <title>Ankastre fırın</title>
+                    <rect {...rect(d)} fill="#3a3e42" stroke="var(--ink)" strokeWidth={sw} />
+                    <rect {...rect({ ...d, y1: d.y1 - H * 0.04, y0: d.y1 - H * 0.2 })} fill="#55595d" />
+                    <rect {...rect({ x0: d.x0 + 50, x1: d.x1 - 50, y0: d.y0 + H * 0.1, y1: d.y1 - H * 0.3 })} fill="#24272a" stroke="#6b6f73" strokeWidth={sw} />
+                    <line x1={d.x0 + 70} x2={d.x1 - 70} y1={Y(d.y1 - H * 0.25)} y2={Y(d.y1 - H * 0.25)} stroke="#b9bdc1" strokeWidth={sw * 4} strokeLinecap="round" />
+                  </g>
+                )
+              }
+              const hy = d.kind === 'drawer' ? d.y1 - Math.min(fs, (d.y1 - d.y0) / 2) : Math.min(Math.max(handleY, d.y0 + fs), d.y1 - fs)
+              return (
+                <g key={i}>
+                  <rect {...rect(d)} fill={c.door.hex} stroke="var(--ink)" strokeWidth={sw} />
+                  <line x1={cx - HANDLE / 2} x2={cx + HANDLE / 2} y1={Y(hy)} y2={Y(hy)} stroke="#8b8f93" strokeWidth={sw * 4} strokeLinecap="round" />
+                </g>
+              )
+            })}
             <text
               x={(c.x0 + c.x1) / 2}
               y={Y((c.carcassY0 + c.y1) / 2)}

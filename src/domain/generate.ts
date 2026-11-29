@@ -1,4 +1,5 @@
 import { doorParts } from './doors'
+import { validateFronts } from './fronts'
 import { fillerParts } from './layout/parts'
 import { carcassGeometry, carcassParts } from './modules/box'
 import { validateNotches } from './modules/notches'
@@ -15,6 +16,8 @@ export function validateModule(m: CabinetModule, s: Settings): string[] {
   if (m.height > 0 && !(Hc > nH * T && Hi > 0)) errors.push('Boy, ayak ve taban/tavan kalınlığından büyük olmalı')
   if (!isCount(m.shelves, 0) || !isCount(m.dividers, 0) || !isCount(m.quantity, 1) || (m.door.count !== undefined && !isCount(m.door.count, 1)) || !(m.plinthHeight >= 0))
     errors.push('Raf, dikme ve adet sıfır veya pozitif tam sayı olmalı (adet en az 1)')
+  if (errors.length > 0) return errors
+  errors.push(...validateFronts(m, s))
   if (errors.length > 0) return errors
   errors.push(...validateNotches(m, s))
   if ((m.extraParts ?? []).some((e) => !(e.length > 0 && e.width > 0 && isCount(e.qty, 1))))

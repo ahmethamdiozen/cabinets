@@ -1,10 +1,13 @@
 import { Link, useParams } from 'react-router-dom'
 import { generateModuleParts } from '../../domain/generate'
+import { projectHardware } from '../../domain/hardware'
 import { COLOR_OPTIONS } from '../../domain/layout/colors'
 import { NOTCH_PRESETS } from '../../domain/modules/notches'
 import { MODULE_KIND_LABELS } from '../../domain/modules/presets'
 import type { DoorConfig, DoorKind, EdgeOverlay, ExtraPart, JoinType, Notch } from '../../domain/types'
 import { CabinetViews } from '../components/CabinetViews'
+import { FrontsEditor } from '../components/FrontsEditor'
+import { HardwareTable } from '../components/HardwareTable'
 import { Dim, NumberInput, Select, TextInput } from '../components/NumberInput'
 import { useProject } from '../hooks/useProject'
 
@@ -106,10 +109,13 @@ export function ModuleEditorPage() {
           <fieldset>
             <legend>İç düzen</legend>
             <div className="grid">
-              <NumberInput label="Raf (her bölmede)" suffix="" value={m.shelves} onChange={(shelves) => set({ shelves })} />
+              {!m.fronts?.length && <NumberInput label="Raf (her bölmede)" suffix="" value={m.shelves} onChange={(shelves) => set({ shelves })} />}
               <NumberInput label="Orta dikme" suffix="" value={m.dividers} onChange={(dividers) => set({ dividers })} />
             </div>
+            {!!m.fronts?.length && <p className="muted">Raflar ön düzende, her kapaklı katta ayrı girilir.</p>}
           </fieldset>
+
+          <FrontsEditor m={m} settings={project.settings} set={set} />
 
           <fieldset>
             <legend>Kapak</legend>
@@ -260,6 +266,15 @@ export function ModuleEditorPage() {
               </table>
             </div>
           )}
+          {errors.length === 0 && (
+            <>
+              <h2 style={{ marginTop: 16 }}>Hırdavat{m.quantity > 1 ? ` (${m.quantity} adet için)` : ''}</h2>
+              <HardwareTable rows={projectHardware([m], project.settings)} showModules={false} />
+            </>
+          )}
+          <p className="no-print">
+            <Link to={`/p/${project.id}/parcalar?dolap=${m.id}`}>Bu dolabın parça listesi ve kesim planı</Link>
+          </p>
         </div>
       </div>
     </>

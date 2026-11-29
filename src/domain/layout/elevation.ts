@@ -1,4 +1,4 @@
-import { doorRects } from '../doors'
+import { frontRects, type FrontRect } from '../doors'
 import { carcassGeometry } from '../modules/box'
 import { buildModuleGeometry } from '../modules/geometry'
 import { projectView } from '../views'
@@ -23,7 +23,8 @@ export interface ElevCabinet extends ERect {
   label: string
   /** Ayak üst kenarı (gövde altı) */
   carcassY0: number
-  doors: ERect[]
+  /** Kapaklar, çekmece önleri ve ankastre fırın önü */
+  doors: (ERect & { kind: FrontRect['kind'] })[]
   /** Kapaksız dolapta görünen iç parçalar (raf, dikme…) */
   parts: ERect[]
   carcass: ColorPreset
@@ -87,7 +88,7 @@ export function wallElevation(layout: Layout, s: Settings, placed: Placed[], wal
       const [x0, x1] = span(at.u0, at.u1)
       const { Hc } = carcassGeometry(p.module, s)
       const cy0 = p.placement.elevation + p.module.plinthHeight
-      const doors = doorRects(p.module, s).map((d) => ({ x0: x0 + d.x0, x1: x0 + d.x1, y0: cy0 + d.y0, y1: cy0 + d.y1 }))
+      const doors = frontRects(p.module, s).map((d) => ({ kind: d.kind, x0: x0 + d.x0, x1: x0 + d.x1, y0: cy0 + d.y0, y1: cy0 + d.y1 }))
       const parts =
         doors.length > 0
           ? []

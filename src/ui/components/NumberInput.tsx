@@ -50,6 +50,44 @@ export function NumberInput({ label, value, onChange, suffix = 'mm', min = 0 }: 
   )
 }
 
+/** Boş bırakılabilen sayı: boşsa undefined (otomatik), yer tutucuda otomatik değer görünür. */
+export function OptionalNumberInput({ label, value, auto, onChange, suffix = 'mm' }: { label: string; value: number | undefined; auto?: number; onChange(v: number | undefined): void; suffix?: string }) {
+  const [text, setText] = useState(value === undefined ? '' : formatMm(value))
+  const [focused, setFocused] = useState(false)
+  const id = useId()
+  useEffect(() => {
+    if (!focused) setText(value === undefined ? '' : formatMm(value))
+  }, [value, focused])
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <div className="field-input num">
+        <input
+          id={id}
+          inputMode="decimal"
+          value={text}
+          placeholder={auto === undefined ? 'otomatik' : `oto ${formatMm(auto)}`}
+          onFocus={(e) => {
+            setFocused(true)
+            e.currentTarget.select()
+          }}
+          onBlur={() => {
+            setFocused(false)
+            setText(value === undefined ? '' : formatMm(value))
+          }}
+          onChange={(e) => {
+            setText(e.target.value)
+            if (e.target.value.trim() === '') return onChange(undefined)
+            const n = parseMm(e.target.value)
+            if (n !== null && n > 0) onChange(n)
+          }}
+        />
+        {suffix && <span className="suffix" aria-hidden="true">{suffix}</span>}
+      </div>
+    </div>
+  )
+}
+
 export function TextInput({ label, value, onChange, placeholder }: { label: string; value: string; onChange(v: string): void; placeholder?: string }) {
   const id = useId()
   // Yazarken metni yerelde tut: kayıt gidip gelirken imleç zıplamasın, harf kaybolmasın.

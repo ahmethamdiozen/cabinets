@@ -1,3 +1,4 @@
+import { edgeDeduction, frontEdges, frontLayout } from './fronts'
 import { carcassGeometry } from './modules/box'
 import { round1 } from './number'
 import { getMaterial } from './settings'
@@ -10,18 +11,6 @@ export function resolveDoorCount(m: CabinetModule, s: Settings): number {
   return m.width > s.doubleDoorThreshold ? 2 : 1
 }
 
-/** Kapak kenarının gövde dış ölçüsünden düşümü. */
-function edgeDeduction(edge: EdgeOverlay, T: number, gap: number): number {
-  switch (edge) {
-    case 'full':
-      return gap / 2
-    case 'half':
-      return T / 2 + gap / 2
-    case 'inset':
-      return T + gap
-  }
-}
-
 /** Kapağın önden dikdörtgeni, dolap koordinatlarında (x soldan, y gövde altından, ayak hariç). layer: sürgülüde ray sırası (0 = arka). */
 export interface DoorRect {
   x0: number
@@ -31,8 +20,48 @@ export interface DoorRect {
   layer: number
 }
 
-/** Kapakların önden yerleri; ölçüler parça listesindeki kapak ölçüsüyle aynı kaynaktan. */
-export function doorRects(m: CabinetModule, s: Settings): DoorRect[] {
+/** Ön yüzde bir parça: kapak, çekmece önü ya da ankastre fırının önü (fırın parça değildir). */
+export interface FrontRect extends DoorRect {
+  kind: 'door' | 'drawer' | 'oven'
+}
+
+/** Bütün ön yüzler; ölçüler parça listesiyle aynı kaynaktan. Ön düzen hatalıysa boş. */
+export function frontRects(m: CabinetModule, s: Settings): FrontRect[] {
+  const l = frontLayout(m, s)
+  if (!l) return singleDoorRects(m, s).map((r) => ({ ...r, kind: 'door' }))
+  if (l.errors.length > 0 || m.door.kind === 'sliding') return []
+  const { left, right } = frontEdges(m, s)
+  const out: FrontRect[] = []
+  for (const sp of l.sections) {
+    const y = { y0: sp.fy0, y1: sp.fy1, layer: 0 }
+    switch (sp.section.kind) {
+      case 'doors': {
+        const n = resolveDoorCount(m, s)
+        const width = (m.width - left - right - (n - 1) * s.doorMidGap) / n
+        for (let i = 0; i < n; i++) {
+          const x0 = left + i * (width + s.doorMidGap)
+          out.push({ x0, x1: x0 + width, ...y, kind: 'door' })
+        }
+        break
+      }
+      case 'drawer':
+      case 'oven':
+        out.push({ x0: left, x1: m.width - right, ...y, kind: sp.section.kind })
+        break
+      case 'open':
+        break
+    }
+  }
+  return out
+}
+
+/** Yalnız kapaklar (çekmece önleri hariç). */
+export const doorRects = (m: CabinetModule, s: Settings): DoorRect[] => frontRects(m, s)
+    .filter((r) => r.kind === 'door')
+    .map((r) => ({ x0: r.x0, x1: r.x1, y0: r.y0, y1: r.y1, layer: r.layer }))
+
+/** Önü bölünmemiş modülde kapakların yerleri. */
+function singleDoorRects(m: CabinetModule, s: Settings): DoorRect[] {
   const n = resolveDoorCount(m, s)
   if (n <= 0) return []
   const { T, Hc, Hi, Wi } = carcassGeometry(m, s)
@@ -58,21 +87,18 @@ export function doorRects(m: CabinetModule, s: Settings): DoorRect[] {
   })
 }
 
+/** Kapak ve çekmece önleri; aynı ad ve ölçüdekiler tek satır. */
 export function doorParts(m: CabinetModule, s: Settings): Part[] {
-  const rects = doorRects(m, s)
-  if (rects.length === 0) return []
   const mat = getMaterial(s, s.doorMaterialId)
-  const [r] = rects
-  return [
-    {
-      moduleId: m.id,
-      moduleName: m.name,
-      name: 'Kapak',
-      length: round1(r.y1 - r.y0),
-      width: round1(r.x1 - r.x0),
-      qty: rects.length,
-      materialId: mat.id,
-      grainLocked: mat.grained,
-    },
-  ]
+  const parts: Part[] = []
+  for (const r of frontRects(m, s)) {
+    if (r.kind === 'oven') continue
+    const name = r.kind === 'door' ? 'Kapak' : 'Çekmece önü'
+    const length = round1(r.y1 - r.y0)
+    const width = round1(r.x1 - r.x0)
+    const same = parts.find((p) => p.name === name && p.length === length && p.width === width)
+    if (same) same.qty++
+    else parts.push({ moduleId: m.id, moduleName: m.name, name, length, width, qty: 1, materialId: mat.id, grainLocked: mat.grained })
+  }
+  return parts
 }

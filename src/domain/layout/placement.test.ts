@@ -135,4 +135,12 @@ describe('cihazlar', () => {
     ]
     expect(applianceSpot(p, hood)).toMatchObject({ x: 3000, y: 1000, rotation: 90, wallIndex: 1 })
   })
+  test('ankastre ocak fırın dolabının üstüne ortalanır', () => {
+    const plain = mod('kitchenBase')
+    const oven = { ...mod('kitchenBase'), id: 'oven', fronts: [{ id: 'd', kind: 'drawer' as const, height: 110 }, { id: 'o', kind: 'oven' as const }] }
+    const p = project([plain, oven], [pl(plain, 0, 0), pl(oven, 1200, 0, 0, { id: 'po' })])
+    const top = newAppliance('cooktop', p.layout!, { x: 0, y: 0, rotation: 0 }, 'c')
+    // 600'lük dolap 1200'de, 580'lik ocak 1210'dan başlar.
+    expect(applianceSpot(p, top)).toMatchObject({ x: 1210, y: 0, rotation: 0 })
+  })
 })

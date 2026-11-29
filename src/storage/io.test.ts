@@ -79,3 +79,17 @@ test('yerleşim dışa/içe aktarılır; olmayan modülün yerleşimi düşer; b
   if (!r2.ok) throw new Error(r2.error)
   expect(r2.project.layout?.appliances).toEqual([app])
 })
+
+test('ön katları ve çekmece ayarı taşınır; bozuk kat reddedilir', () => {
+  const m = { ...createModule('kitchenBase'), fronts: [{ id: 'a', kind: 'drawer' as const, height: 110 }, { id: 'b', kind: 'oven' as const }] }
+  const p = { ...project, settings: { ...DEFAULT_SETTINGS, drawer: { ...DEFAULT_SETTINGS.drawer!, system: 'metal' as const } }, modules: [m] }
+  const r = parseProjectFile(exportProject(p))
+  if (!r.ok) throw new Error(r.error)
+  expect(r.project.modules[0].fronts).toEqual(m.fronts)
+  expect(r.project.settings.drawer?.system).toBe('metal')
+  const bad = { ...p, modules: [{ ...m, fronts: [{ id: 'x', kind: 'dolap' }] }] }
+  expect(parseProjectFile(exportProject(bad as never)).ok).toBe(false)
+  // Çekmece ayarı olmayan eski dosya da açılır
+  const { drawer: _drawer, ...old } = DEFAULT_SETTINGS
+  expect(parseProjectFile(exportProject({ ...project, settings: old })).ok).toBe(true)
+})

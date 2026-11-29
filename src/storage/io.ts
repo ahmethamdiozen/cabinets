@@ -18,12 +18,20 @@ function validMaterial(m: unknown): m is Material {
   return isObj(m) && strs(m, ['id', 'name']) && nums(m, ['thickness', 'sheetLength', 'sheetWidth']) && bools(m, ['grained'])
 }
 
+const validDrawer = (d: unknown) =>
+  d === undefined ||
+  (isObj(d) &&
+    oneOf(d.system, ['undermount', 'telescopic', 'metal']) &&
+    oneOf(d.bottom, ['groove', 'under']) &&
+    nums(d, ['sideClearance', 'heightClearance', 'depthDeduction', 'grooveDepth', 'metalBottomWidth', 'metalBottomDepth', 'metalBackWidth']))
+
 function validSettings(s: unknown): s is Settings {
   if (!isObj(s) || !Array.isArray(s.materials) || !s.materials.every(validMaterial)) return false
   const ids = (s.materials as Material[]).map((m) => m.id)
   return (
     ['carcassMaterialId', 'doorMaterialId', 'backMaterialId'].every((k) => oneOf(s[k], ids)) &&
-    nums(s, ['doorGap', 'doorMidGap', 'backInset', 'shelfFrontSetback', 'shelfSideClearance', 'railWidth', 'doubleDoorThreshold', 'slidingOverlap', 'slidingHeightDeduction', 'kerf', 'sheetTrim'])
+    nums(s, ['doorGap', 'doorMidGap', 'backInset', 'shelfFrontSetback', 'shelfSideClearance', 'railWidth', 'doubleDoorThreshold', 'slidingOverlap', 'slidingHeightDeduction', 'kerf', 'sheetTrim']) &&
+    validDrawer(s.drawer)
   )
 }
 
@@ -32,6 +40,12 @@ const validNotch = (n: unknown) => isObj(n) && strs(n, ['id']) && nums(n, ['x', 
 const validExtra = (e: unknown, materialIds: string[]) =>
   isObj(e) && strs(e, ['id', 'name', 'note']) && nums(e, ['length', 'width', 'qty']) && oneOf(e.materialId, materialIds)
 
+const validFront = (f: unknown) =>
+  isObj(f) &&
+  strs(f, ['id']) &&
+  oneOf(f.kind, ['doors', 'drawer', 'oven', 'open']) &&
+  (f.height === undefined || isNum(f.height)) &&
+  (f.shelves === undefined || isNum(f.shelves))
 const validColors = (c: unknown) => c === undefined || (isObj(c) && ['carcass', 'door'].every((k) => c[k] === undefined || typeof c[k] === 'string'))
 const validOpening = (o: unknown) => isObj(o) && strs(o, ['id']) && oneOf(o.kind, ['window', 'door']) && nums(o, ['offset', 'width', 'height', 'sill'])
 const validWall = (w: unknown) =>
@@ -71,6 +85,7 @@ function validModule(m: unknown, materialIds: string[]): m is CabinetModule {
     (d.count === undefined || isNum(d.count)) &&
     (d.left === undefined || oneOf(d.left, EDGES)) &&
     (d.right === undefined || oneOf(d.right, EDGES)) &&
+    (m.fronts === undefined || (Array.isArray(m.fronts) && m.fronts.every(validFront))) &&
     (m.notches === undefined || (Array.isArray(m.notches) && m.notches.every(validNotch))) &&
     (m.extraParts === undefined || (Array.isArray(m.extraParts) && m.extraParts.every((e) => validExtra(e, materialIds)))) &&
     validColors(m.colors)

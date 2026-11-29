@@ -243,7 +243,7 @@ function LayoutEditor({ project, update }: { project: WithLayout; update: Return
           ))}
         </div>
         <p className="muted" style={{ marginBottom: 0 }}>
-          Bulaşık ve çamaşır makinesinin üstünden tezgah geçer; solo fırın tezgahı böler. Ocak ve eviye tezgahın üstüne konur; davlumbaz ocağın üstüne gelir.
+          Bulaşık ve çamaşır makinesinin üstünden tezgah geçer; solo (ayaklı, bağımsız) fırın tezgahı böler. Ankastre fırın cihaz değildir: Modüller'den “Fırın dolabı” ekleyin. Ankastre ocak fırın dolabının, davlumbaz ocağın üstüne gelir; eviye tezgahın üstüne konur.
         </p>
       </section>
 
