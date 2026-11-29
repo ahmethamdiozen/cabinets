@@ -34,6 +34,9 @@ export interface Gap {
   /** Yanındaki dolabın gövde yüksekliği (ayak hariç) */
   height: number
   kind: 'filler' | 'space'
+  /** Sıranın yerden yükseklik bandı (çizim için) */
+  y0: number
+  y1: number
 }
 
 export interface Countertop {
@@ -70,7 +73,7 @@ const top = (p: Placed) => p.placement.elevation + p.dims.height
 const carcassHeight = (p: Placed) => p.module.height - p.module.plinthHeight
 
 /** Bir duvarın bir sırasında (alt/üst) duvar boyunca dizilen engeller. */
-function rowItems(seg: WallSegment, row: Row, placed: Placed[], own: Map<string, number>): { items: Item[]; primary: Placed[] } | null {
+function rowItems(seg: WallSegment, row: Row, placed: Placed[], own: Map<string, number>): { items: Item[]; primary: Placed[]; y0: number; y1: number } | null {
   const inRow = (t: Tier) => t === row || t === 'tall'
   const mine = placed.filter((p) => own.get(p.placement.id) === seg.index && inRow(tierOf(p.module, p.placement)))
   const primary = mine.filter((p) => tierOf(p.module, p.placement) === row)
@@ -99,16 +102,16 @@ function rowItems(seg: WallSegment, row: Row, placed: Placed[], own: Map<string,
     const it = clip({ u0: o.offset, u1: o.offset + o.width, kind: 'opening' })
     if (it) items.push(it)
   }
-  return { items: items.sort((a, b) => a.u0 - b.u0 || a.u1 - b.u1), primary }
+  return { items: items.sort((a, b) => a.u0 - b.u0 || a.u1 - b.u1), primary, y0, y1 }
 }
 
-function gapsOf(seg: WallSegment, row: Row, items: Item[]): Gap[] {
+function gapsOf(seg: WallSegment, row: Row, items: Item[], y0: number, y1: number): Gap[] {
   const gaps: Gap[] = []
   const push = (u0: number, u1: number, left: Item | null, right: Item | null) => {
     const owns = [left, right].filter((x): x is Item => !!x && x.kind === 'own')
     if (owns.length === 0 || u1 - u0 <= TOUCH) return
     const width = clean(u1 - u0)
-    gaps.push({ wallIndex: seg.index, row, u0: clean(u0), u1: clean(u1), width, height: Math.max(...owns.map((o) => carcassHeight(o.placed!))), kind: width <= FILLER_MAX ? 'filler' : 'space' })
+    gaps.push({ wallIndex: seg.index, row, u0: clean(u0), u1: clean(u1), width, height: Math.max(...owns.map((o) => carcassHeight(o.placed!))), kind: width <= FILLER_MAX ? 'filler' : 'space', y0, y1 })
   }
   let cursor = 0
   let prev: Item | null = null
@@ -172,7 +175,7 @@ export function wallRuns(layout: Layout, placed: Placed[]): { gaps: Gap[]; count
     for (const row of ['base', 'upper'] as Row[]) {
       const r = rowItems(seg, row, placed, own)
       if (!r) continue
-      gaps.push(...gapsOf(seg, row, r.items))
+      gaps.push(...gapsOf(seg, row, r.items, r.y0, r.y1))
       if (row === 'base') countertops.push(...countertopsOf(seg, r.items, layout))
     }
   }

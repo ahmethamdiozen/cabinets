@@ -648,3 +648,21 @@ tr:last-child td {
   cursor: pointer;
   text-align: left;
 }
+
+.elevation {
+  display: block;
+  height: auto;
+  max-width: 100%;
+}
+.elevation-sheet h2 .muted {
+  font-family: var(--font-num);
+  font-weight: 600;
+  margin-left: 6px;
+}
+@media print {
+  .elevation-sheet {
+    break-inside: avoid;
+    border: 0;
+    padding: 0;
+  }
+}

@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import { generateModuleParts } from '../../domain/generate'
+import { COLOR_OPTIONS } from '../../domain/layout/colors'
 import { NOTCH_PRESETS } from '../../domain/modules/notches'
 import { MODULE_KIND_LABELS } from '../../domain/modules/presets'
 import type { DoorConfig, DoorKind, EdgeOverlay, ExtraPart, JoinType, Notch } from '../../domain/types'
@@ -20,6 +21,7 @@ const EDGE_OPTIONS: { value: EdgeOverlay | 'default'; label: string }[] = [
   { value: 'half', label: 'Yarım bini' },
   { value: 'inset', label: 'Gömme' },
 ]
+const COLOR_CHOICES = [{ value: '', label: 'Proje rengi' }, ...COLOR_OPTIONS]
 const COUNT_OPTIONS = [
   { value: 'auto', label: 'Otomatik' },
   ...[1, 2, 3, 4].map((n) => ({ value: String(n), label: `${n} kapak` })),
@@ -127,6 +129,14 @@ export function ModuleEditorPage() {
                   <Select label="Sağ kenar" value={m.door.right ?? 'default'} options={EDGE_OPTIONS} onChange={(v) => setDoor({ right: v === 'default' ? undefined : v })} />
                 </>
               )}
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Yerleşimde görünen renk</legend>
+            <div className="grid wide">
+              <Select label="Gövde rengi" value={m.colors?.carcass ?? ''} options={COLOR_CHOICES} onChange={(v) => set({ colors: { ...m.colors, carcass: v || undefined } })} />
+              <Select label="Kapak rengi" value={m.colors?.door ?? ''} options={COLOR_CHOICES} onChange={(v) => set({ colors: { ...m.colors, door: v || undefined } })} />
             </div>
           </fieldset>
 

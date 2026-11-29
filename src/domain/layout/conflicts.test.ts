@@ -23,14 +23,14 @@ test('pencereye denk gelen üst dolap uyarı verir, alt dolap vermez', () => {
   const u = mod('kitchenWall', { name: 'Üst' })
   const p = project([a, u], [pl(a, 1200, 0), pl(u, 1200, 0)])
   p.layout!.walls[0].openings.push({ id: 'w', kind: 'window', offset: 1000, width: 1200, height: 1200, sill: 950 })
-  expect(run(p)).toEqual(['Üst, Duvar 1 üzerindeki pencereyi kapatıyor'])
+  expect(run(p)).toEqual(['Üst, pencereyi kapatıyor (Duvar 1)'])
 })
 
 test('duvar ucundan ve odadan taşma, tavana sığmama', () => {
   const a = mod('kitchenBase', { name: 'A' })
   const t = mod('tall', { name: 'Boy' })
   const msgs = run(project([a, t], [pl(a, 2700, 0), pl(t, 3000, 1000, 90, { elevation: 600 })]))
-  expect(msgs).toContain("A, Duvar 1'in ucundan taşıyor")
+  expect(msgs).toContain('A duvarın ucundan taşıyor (Duvar 1)')
   expect(msgs).toContain('A odanın dışına taşıyor')
   expect(msgs).toContain('Boy tavana sığmıyor (2700 > 2600 mm)')
 })

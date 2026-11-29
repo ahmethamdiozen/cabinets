@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { COLOR_OPTIONS } from '../../domain/layout/colors'
 import { findConflicts } from '../../domain/layout/conflicts'
+import { wallElevation } from '../../domain/layout/elevation'
 import { attachedWall, centerOf, defaultElevation, firstFreeSpot, instancesOf, originFromCenter, placedCabinets, placedLabel, placeOnWall, reanchor, type Placed } from '../../domain/layout/placement'
 import { defaultLayout, wallSegments } from '../../domain/layout/room'
 import { FILLER_MAX, wallRuns } from '../../domain/layout/runs'
@@ -11,10 +12,24 @@ import { MODULE_KIND_LABELS } from '../../domain/modules/presets'
 import type { CabinetModule, ColorChoice, Layout, Placement, Project, Wall } from '../../domain/types'
 import { PlanView, type LayoutChange } from '../components/layout/PlanView'
 import { RoomEditor } from '../components/layout/RoomEditor'
+import { WallElevation } from '../components/layout/WallElevation'
 import { Dim, NumberInput, Select } from '../components/NumberInput'
 import { useProject } from '../hooks/useProject'
 
 type WithLayout = Project & { layout: Layout }
+
+type LayoutView = 'plan' | 'walls'
+const LAYOUT_VIEW_LABELS: Record<LayoutView, string> = { plan: 'Üstten plan', walls: 'Duvarlar (önden)' }
+const LAYOUT_VIEWS = Object.keys(LAYOUT_VIEW_LABELS) as LayoutView[]
+const VIEW_KEY = 'dolap-hesap:layoutView'
+function loadView(): LayoutView {
+  try {
+    const v = localStorage.getItem(VIEW_KEY)
+    return v && (LAYOUT_VIEWS as string[]).includes(v) ? (v as LayoutView) : 'plan'
+  } catch {
+    return 'plan'
+  }
+}
 
 function addPlacement(p: WithLayout, m: CabinetModule, instance: number, id: string = crypto.randomUUID()): WithLayout {
   const elevation = defaultElevation(m, p.layout)
@@ -41,6 +56,15 @@ export function LayoutPage({ project }: { project: Project }) {
 
 function LayoutEditor({ project, update }: { project: WithLayout; update: ReturnType<typeof useProject>['update'] }) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [view, setView] = useState<LayoutView>(loadView)
+  const chooseView = (v: LayoutView) => {
+    setView(v)
+    try {
+      localStorage.setItem(VIEW_KEY, v)
+    } catch {
+      /* depolama yoksa sorun değil */
+    }
+  }
   const [editWalls, setEditWalls] = useState(false)
   // Sürükleme sırasında veritabanına yazmadan gösterilen hâl; kayıt gelince kendiliğinden düşer.
   const [preview, setPreview] = useState<{ base: Layout; layout: Layout } | null>(null)
@@ -76,8 +100,27 @@ function LayoutEditor({ project, update }: { project: WithLayout; update: Return
       return cur
     })
 
+  const tabs = (
+    <div className="view-tabs no-print" role="tablist" aria-label="Yerleşim görünümü" style={{ gridTemplateColumns: `repeat(${LAYOUT_VIEWS.length}, minmax(0, 1fr))` }}>
+      {LAYOUT_VIEWS.map((v) => (
+        <button key={v} type="button" role="tab" aria-selected={v === view} onClick={() => chooseView(v)}>
+          {LAYOUT_VIEW_LABELS[v]}
+        </button>
+      ))}
+    </div>
+  )
+
+  if (view === 'walls')
+    return (
+      <>
+        {tabs}
+        <WallsView project={shown} placed={placed} runs={runs} />
+      </>
+    )
+
   return (
     <>
+      {tabs}
       <div className="actions no-print" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
         <h1 style={{ margin: 0 }}>Yerleşim</h1>
         <button type="button" className={editWalls ? 'btn primary' : 'btn'} aria-pressed={editWalls} onClick={() => setEditWalls((x) => !x)}>
@@ -211,7 +254,7 @@ function SelectedPanel({
           <strong>{placedLabel(p)}</strong>
           <div className="muted">
             {MODULE_KIND_LABELS[p.module.kind]}
-            {at ? `, Duvar ${at.seg.index + 1}'e yaslı` : ', serbest'}
+            {at ? `, yaslı olduğu duvar: D${at.seg.index + 1}` : ', duvara yaslı değil'}
           </div>
         </div>
         <Dim a={p.module.width} b={p.module.height} c={p.module.depth} />
@@ -283,7 +326,7 @@ function Summary({ runs }: { runs: ReturnType<typeof wallRuns> }) {
               <tr key={`f${i}`}>
                 <td>Dolgu</td>
                 <td className="muted">
-                  Duvar {g.wallIndex + 1}, {rowName(g.row)}, {formatMm(g.u0)}'dan
+                  Duvar {g.wallIndex + 1}, {rowName(g.row)}, {formatMm(g.u0)}–{formatMm(g.u1)}
                 </td>
                 <td>
                   <Dim a={g.height} b={g.width} />
@@ -304,5 +347,45 @@ function Summary({ runs }: { runs: ReturnType<typeof wallRuns> }) {
       </div>
       <p className="muted">Dolgu: {formatMm(FILLER_MAX)} mm'ye kadar olan aralık, boy × en olarak. Daha büyük aralıklar boşluk (cihaz yeri) sayılır.</p>
     </section>
+  )
+}
+
+/** Her duvarın önden görünüşü; aynı ölçekte, yazdırılabilir. */
+function WallsView({ project, placed, runs }: { project: WithLayout; placed: Placed[]; runs: ReturnType<typeof wallRuns> }) {
+  const { layout } = project
+  const models = useMemo(() => layout.walls.map((_, i) => wallElevation(layout, project.settings, placed, i, runs)), [layout, project.settings, placed, runs])
+  const ref = Math.max(...models.map((m) => m.length), layout.roomHeight)
+  const fs = ref / 42
+  // Görünüş genişliği = duvar + yan boşluklar; en uzun duvar tam genişlikte.
+  const refWidth = ref + fs * 4
+  const withStuff = models.filter((m) => m.cabinets.length + m.sides.length + m.openings.length > 0)
+  const empty = models.filter((m) => !withStuff.includes(m))
+  return (
+    <>
+      <div className="actions" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+        <h1 style={{ margin: 0 }}>Duvar görünüşleri</h1>
+        <button type="button" className="btn no-print" onClick={() => window.print()}>
+          Yazdır
+        </button>
+      </div>
+      <p className="muted">
+        {project.name}
+        {project.customer ? `, ${project.customer}` : ''}. Her duvar odanın içinden bakılarak çizilmiştir; alttaki ölçüler alt sıra, üsttekiler üst sıra içindir.
+        Taralı kırmızı alanlar dolgu, taralı griler köşede yandan görünen dolaplardır.
+      </p>
+      {withStuff.length === 0 && <p className="empty">Duvarlara henüz dolap yaslanmamış. Üstten planda dolapları duvarlara sürükleyin.</p>}
+      {withStuff.map((m) => (
+        <section key={m.wallIndex} className="sheet elevation-sheet">
+          <h2>
+            Duvar {m.wallIndex + 1} <span className="muted">{formatMm(m.length)} mm</span>
+          </h2>
+          <WallElevation model={m} fs={fs} countertopColor={layout.countertop.color} refWidth={refWidth} />
+        </section>
+      ))}
+      {empty.length > 0 && withStuff.length > 0 && (
+        <p className="muted">Boş duvarlar: {empty.map((m) => `Duvar ${m.wallIndex + 1}`).join(', ')}.</p>
+      )}
+      <Summary runs={runs} />
+    </>
   )
 }

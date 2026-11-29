@@ -52,9 +52,9 @@ export function findConflicts(layout: Layout, placed: Placed[]): Conflict[] {
         const hit =
           rangesOverlap(at.u0, at.u1, o.offset, o.offset + o.width) &&
           rangesOverlap(p.placement.elevation, p.placement.elevation + p.dims.height, o.sill, o.sill + o.height)
-        if (hit) out.push({ placementIds: [p.placement.id], message: `${label(p)}, Duvar ${at.seg.index + 1} üzerindeki ${o.kind === 'door' ? 'kapıyı' : 'pencereyi'} kapatıyor` })
+        if (hit) out.push({ placementIds: [p.placement.id], message: `${label(p)}, ${o.kind === 'door' ? 'kapıyı' : 'pencereyi'} kapatıyor (Duvar ${at.seg.index + 1})` })
       }
-      if (at.u0 < -TOUCH || at.u1 > at.seg.length + TOUCH) out.push({ placementIds: [p.placement.id], message: `${label(p)}, Duvar ${at.seg.index + 1}'in ucundan taşıyor` })
+      if (at.u0 < -TOUCH || at.u1 > at.seg.length + TOUCH) out.push({ placementIds: [p.placement.id], message: `${label(p)} duvarın ucundan taşıyor (Duvar ${at.seg.index + 1})` })
     }
     if (p.placement.elevation + p.dims.height > layout.roomHeight + TOUCH)
       out.push({ placementIds: [p.placement.id], message: `${label(p)} tavana sığmıyor (${formatMm(p.placement.elevation + p.dims.height)} > ${formatMm(layout.roomHeight)} mm)` })
