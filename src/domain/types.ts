@@ -58,6 +58,13 @@ export interface CabinetModule {
   notches?: Notch[]
   /** Elle eklenen parçalar (isteğe bağlı) */
   extraParts?: ExtraPart[]
+  /** Yerleşim görünümündeki renkler; boşsa proje rengi (isteğe bağlı) */
+  colors?: ColorChoice
+}
+
+export interface ColorChoice {
+  carcass?: string
+  door?: string
 }
 
 export interface ExtraPart {
@@ -113,6 +120,49 @@ export interface Project {
   updatedAt: number
   settings: Settings
   modules: CabinetModule[]
+  /** Oda ve dolapların yerleşimi (isteğe bağlı) */
+  layout?: Layout
+}
+
+// ---------- Yerleşim ----------
+
+/** Duvardaki pencere/kapı: offset duvar başından, sill yerden (kapıda 0). */
+export interface WallOpening {
+  id: string
+  kind: 'window' | 'door'
+  offset: number
+  width: number
+  height: number
+  sill: number
+}
+
+/** Duvar zinciri: her duvar bir öncekine göre `turn` derece döner (+ = sağa). length iç yüz ölçüsü. */
+export interface Wall {
+  id: string
+  length: number
+  turn: number
+  thickness: number
+  openings: WallOpening[]
+}
+
+/** Bir modülün bir adedinin odadaki yeri. x,y: arka-sol köşe (plan, mm, y aşağı); elevation: yerden alt kenar (ayak dahil). */
+export interface Placement {
+  id: string
+  moduleId: string
+  instance: number
+  x: number
+  y: number
+  rotation: number
+  elevation: number
+}
+
+export interface Layout {
+  roomHeight: number
+  walls: Wall[]
+  placements: Placement[]
+  wallCabinetElevation: number
+  countertop: { thickness: number; overhang: number; color: string }
+  colors: { carcass: string; door: string }
 }
 
 export interface CutListRow {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { doorParts, resolveDoorCount } from './doors'
+import { doorParts, doorRects, resolveDoorCount } from './doors'
 import { createModule } from './modules/presets'
 import { DEFAULT_SETTINGS as s } from './settings'
 import type { CabinetModule, DoorConfig } from './types'
@@ -49,4 +49,21 @@ describe('kapak ölçüleri (boy × en × adet)', () => {
 test('kuşaklı alt dolapta sürgülü kapak boyu kuşağı hesaba katar', () => {
   const m = { ...createModule('kitchenBase'), width: 1200, door: { kind: 'sliding' as const, count: 2 } }
   expect(doorParts(m, s)[0].length).toBe(644)
+})
+
+describe('kapak yerleri (önden)', () => {
+  test('tam bini tek kapak: kenarlardan yarım derz içeride, ölçüsü parça listesiyle aynı', () => {
+    const m = box(600, 720, { kind: 'fullOverlay', count: 1 })
+    expect(doorRects(m, s)).toEqual([{ x0: 1.5, x1: 598.5, y0: 1.5, y1: 718.5, layer: 0 }])
+  })
+  test('çift kapak arası orta derz', () => {
+    const [a, b] = doorRects(box(800, 700, { kind: 'fullOverlay' }), s)
+    expect(b.x0 - a.x1).toBe(3)
+    expect(b.x1).toBe(798.5)
+  })
+  test('sürgülü kapaklar bindirmeli, sıra sıra iki rayda', () => {
+    const [a, b] = doorRects(box(1800, 2400, { kind: 'sliding', count: 2 }), s)
+    expect(a.x1 - b.x0).toBe(30)
+    expect([a.layer, b.layer]).toEqual([0, 1])
+  })
 })

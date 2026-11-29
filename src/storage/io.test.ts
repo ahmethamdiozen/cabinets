@@ -54,3 +54,23 @@ test('bozuk kertik veya ek parça reddedilir', () => {
   const ok = parseProjectFile(wrap({ notches: [{ id: 'n', x: 0, width: 100, y: 0, height: 100, depth: 50 }], extraParts: [{ id: 'e', name: 'B', length: 1, width: 1, qty: 1, materialId: 'govde', note: '' }] }))
   expect(ok.ok).toBe(true)
 })
+
+test('yerleşim dışa/içe aktarılır; olmayan modülün yerleşimi düşer; bozuk yerleşim reddedilir', async () => {
+  const { defaultLayout } = await import('../domain/layout/room')
+  const m = project.modules[0]
+  const layout = defaultLayout()
+  layout.walls[0].openings.push({ id: 'o', kind: 'window', offset: 100, width: 1000, height: 1200, sill: 950 })
+  layout.placements = [
+    { id: 'a', moduleId: m.id, instance: 0, x: 0, y: 0, rotation: 0, elevation: 0 },
+    { id: 'b', moduleId: 'yok', instance: 0, x: 0, y: 0, rotation: 0, elevation: 0 },
+  ]
+  const withLayout: Project = { ...project, modules: [{ ...m, colors: { door: 'ceviz' } }, project.modules[1]], layout }
+  const r = parseProjectFile(exportProject(withLayout))
+  if (!r.ok) throw new Error(r.error)
+  expect(r.project.layout?.walls).toEqual(layout.walls)
+  expect(r.project.layout?.placements.map((p) => p.id)).toEqual(['a'])
+  expect(r.project.modules[0].colors).toEqual({ door: 'ceviz' })
+  const wrap = (p: unknown) => JSON.stringify({ app: 'dolap-hesap', schemaVersion: 1, project: p })
+  expect(parseProjectFile(wrap({ ...withLayout, layout: { ...layout, walls: [{ id: 'w' }] } })).ok).toBe(false)
+  expect(parseProjectFile(wrap({ ...withLayout, layout: { ...layout, placements: [{ id: 'x' }] } })).ok).toBe(false)
+})
