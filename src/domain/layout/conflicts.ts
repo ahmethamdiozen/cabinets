@@ -1,6 +1,6 @@
 import { formatMm } from '../number'
 import type { Layout } from '../types'
-import { attachedWall, type Placed } from './placement'
+import { attachedWall, placedLabel as label, type Placed } from './placement'
 import { cornerPoints, insidePolygon, isClosed, wallSegments } from './room'
 import { dot, sub, type Vec } from './vec'
 
@@ -30,8 +30,6 @@ export function polygonsOverlap(a: Vec[], b: Vec[]): boolean {
 }
 
 const rangesOverlap = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) - Math.max(a0, b0) > TOUCH
-
-const label = (p: Placed) => (p.module.quantity > 1 ? `${p.module.name} #${p.placement.instance + 1}` : p.module.name)
 
 /** Dolap–dolap, dolap–pencere/kapı çakışmaları, odadan ve tavandan taşma. */
 export function findConflicts(layout: Layout, placed: Placed[]): Conflict[] {

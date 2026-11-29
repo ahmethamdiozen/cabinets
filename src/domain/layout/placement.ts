@@ -101,6 +101,9 @@ export interface Placed {
   corners: Vec[]
 }
 
+/** Plandaki ad: adetli modülde hangi adet olduğu da yazılır. */
+export const placedLabel = (p: Pick<Placed, 'module' | 'placement'>) => (p.module.quantity > 1 ? `${p.module.name} #${p.placement.instance + 1}` : p.module.name)
+
 export function placedCabinets(p: Project): Placed[] {
   const mods = new Map(p.modules.map((m) => [m.id, m]))
   return livePlacements(p).map((placement) => {

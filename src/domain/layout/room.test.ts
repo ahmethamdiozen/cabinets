@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Wall } from '../types'
-import { closeRoom, closureGap, cornerPoints, defaultLayout, insidePolygon, interiorSide, isClosed, moveCorner, newWall, wallOutlines, wallSegments } from './room'
+import { closeRoom, closureGap, cornerPoints, defaultLayout, insidePolygon, interiorSide, isClosed, moveCorner, newWall, removeWall, wallOutlines, wallSegments } from './room'
 
 const walls = (spec: [number, number][]): Wall[] => spec.map(([length, turn]) => newWall({ length, turn }))
 const round = (p: { x: number; y: number }) => ({ x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 })
@@ -80,4 +80,11 @@ describe('oda', () => {
     expect(insidePolygon({ x: 1500, y: 1000 }, poly)).toBe(true)
     expect(insidePolygon({ x: 3300, y: 100 }, poly)).toBe(false)
   })
+})
+
+test('duvar silinince kalanların yönü korunur', () => {
+  const w = defaultLayout().walls
+  const r = removeWall(w, w[1].id)
+  expect(r.map((x) => x.turn)).toEqual([0, 180, 90])
+  expect(removeWall(w, w[0].id).map((x) => x.turn)).toEqual([90, 90, 90])
 })

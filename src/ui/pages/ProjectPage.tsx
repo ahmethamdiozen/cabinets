@@ -7,6 +7,7 @@ import { Dim, TextInput } from '../components/NumberInput'
 import { SettingsForm } from '../components/SettingsForm'
 import { useProject } from '../hooks/useProject'
 import { CutPlanPage } from './CutPlanPage'
+import { LayoutPage } from './LayoutPage'
 import { ModuleEditorPage } from './ModuleEditorPage'
 import { PartsPage } from './PartsPage'
 
@@ -30,6 +31,9 @@ export function ProjectPage() {
         <NavLink to={base} end className={tab}>
           Modüller
         </NavLink>
+        <NavLink to={`${base}/yerlesim`} className={tab}>
+          Yerleşim
+        </NavLink>
         <NavLink to={`${base}/parcalar`} className={tab}>
           Parça listesi
         </NavLink>
@@ -43,6 +47,7 @@ export function ProjectPage() {
       <Routes>
         <Route index element={<ModulesTab project={project} />} />
         <Route path="m/:mid" element={<ModuleEditorPage />} />
+        <Route path="yerlesim" element={<LayoutPage project={project} />} />
         <Route path="parcalar" element={<PartsPage project={project} />} />
         <Route path="kesim" element={<CutPlanPage project={project} />} />
         <Route
@@ -133,7 +138,12 @@ function ModulesTab({ project }: { project: Project }) {
                     type="button"
                     className="btn small danger"
                     onClick={() => {
-                      if (confirm(`"${m.name}" silinsin mi?`)) void update((p) => ({ ...p, modules: p.modules.filter((x) => x.id !== m.id) }))
+                      if (confirm(`"${m.name}" silinsin mi?`))
+                        void update((p) => ({
+                          ...p,
+                          modules: p.modules.filter((x) => x.id !== m.id),
+                          ...(p.layout ? { layout: { ...p.layout, placements: p.layout.placements.filter((pl) => pl.moduleId !== m.id) } } : {}),
+                        }))
                     }}
                   >
                     Sil

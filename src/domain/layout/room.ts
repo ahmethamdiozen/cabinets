@@ -110,6 +110,13 @@ export function wallOutlines(walls: Wall[]): Vec[][] {
   })
 }
 
+/** Duvarı siler; kalan duvarların yönü değişmez (sonraki duvarın dönüşü silinenin dönüşünü de alır). */
+export function removeWall(walls: Wall[], id: string): Wall[] {
+  const hs = headings(walls)
+  const keep = walls.map((w, i) => ({ w, h: hs[i] })).filter((x) => x.w.id !== id)
+  return keep.map((x, i) => ({ ...x.w, turn: i === 0 ? x.h : normAngle(x.h - keep[i - 1].h) }))
+}
+
 /** Son noktadan başlangıca kapanış duvarı ekler. */
 export function closeRoom(walls: Wall[]): Wall[] {
   if (walls.length < 2) return walls
